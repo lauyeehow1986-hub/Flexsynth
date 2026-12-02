@@ -195,10 +195,15 @@ cart_fit <- function(y, xtrain, control, bootstrap = isTRUE(control$proper)) {
     return(list(fit = NULL, y = yy, tr_leaf = rep(1L, length(yy)), xref = xtrain))
   }
   method <- if (is.numeric(yy)) "anova" else "class"
-  max_lv <- if (method == "class" && length(unique(yy[!is.na(yy)])) >= 3L) 16L else 64L
+  resp_fit <- if (is.factor(yy)) droplevels(yy) else yy
+  n_cls <- if (method == "class") {
+    if (is.factor(resp_fit)) nlevels(resp_fit)
+    else length(unique(resp_fit[!is.na(resp_fit)]))
+  } else 0L
+  max_lv <- if (method == "class" && n_cls >= 3L) 16L else 64L
   xtrain <- prep_predictors(xtrain, max_levels = max_lv)
   ctrl_args <- utils::modifyList(list(minbucket = 5L, cp = 1e-4), control$cart)
-  df <- data.frame(.y = yy, xtrain, check.names = FALSE)
+  df <- data.frame(.y = resp_fit, xtrain, check.names = FALSE)
   fit <- rpart::rpart(.y ~ ., data = df, method = method,
                       control = do.call(rpart::rpart.control, ctrl_args))
   list(fit = fit, y = yy, tr_leaf = train_leaves(fit), xref = xtrain)

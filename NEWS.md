@@ -1,3 +1,10 @@
+# flexsynth 0.3.6
+
+## Bug fixes
+
+* Bounded unordered categorical response cardinality (`> 20` levels -> top 19 + catch-all during tree construction only) in `ctree_fit()` to eliminate cubic $O((K_y K_x)^3)$ covariance hangs in `partykit::ctree()` on high-cardinality targets (`vcd::Baseball` `name2`), while still sampling full uncollapsed original values from terminal leaves.
+* Dropped unused factor response levels (`droplevels()`) and checked effective class count before setting predictor collapsing limits in `cart_fit()`, eliminating $O(2^{K-1})$ `rpart()` C-level hangs when a 3+ level factor target has only `<= 2` observed levels in a training subset (`caret::Sacramento` Star schema) while preserving all declared factor levels in synthetic draws.
+
 # flexsynth 0.3.5
 
 ## Bug fixes

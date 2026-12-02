@@ -331,6 +331,15 @@ ctree_fit <- function(y, x, control) {
   } else {
     yy
   }
+  # Bound unordered response cardinality for partykit::ctree()'s O((Ky*Kx)^3)
+  # linear-statistic covariance matrix; draws still sample uncollapsed `yy`.
+  if (is.factor(resp) && !is.ordered(resp) && nlevels(resp) > 20L) {
+    ch <- as.character(resp)
+    tab <- sort(table(ch), decreasing = TRUE)
+    top_levs <- names(tab)[seq_len(min(length(tab), 19L))]
+    mapped <- ifelse(is.na(ch) | ch %in% top_levs, ch, ".flexsynth_other")
+    resp <- factor(mapped, levels = c(top_levs, ".flexsynth_other"))
+  }
   df  <- data.frame(.y = resp, x, check.names = FALSE)
   fit <- partykit::ctree(stats::as.formula(".y ~ ."), data = df)
   node <- predict(fit, type = "node")
