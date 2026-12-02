@@ -73,7 +73,7 @@ synth_skeleton <- function(data, st, control) {
   id <- st$id
   ord <- order_rows(data, st)
   rdat <- data[ord, , drop = FALSE]
-  blocks <- split(seq_len(nrow(rdat)), rdat[[id]])   # row indices per unit, in order
+  blocks <- split(seq_len(nrow(rdat)), rdat[[id]], drop = TRUE)   # row indices per unit, in order
   sizes <- lengths(blocks)
   by_size <- split(seq_along(blocks), sizes)         # unit positions grouped by size
 
@@ -515,7 +515,7 @@ synthesise_once_conditional <- function(data, st, subj_cols, time_cols,
   id  <- st$id
   ord <- order_rows(data, st)
   rdat <- data[ord, , drop = FALSE]
-  blocks <- split(seq_len(nrow(rdat)), rdat[[id]])
+  blocks <- split(seq_len(nrow(rdat)), rdat[[id]], drop = TRUE)
   sizes  <- lengths(blocks)
   by_size <- split(seq_along(blocks), sizes)
   n_units <- length(blocks)

@@ -99,13 +99,15 @@ unit_ok <- function(block, rules) {
 apply_constraints <- function(gen_one, id_col, rules, control) {
   first  <- gen_one()
   target <- length(unique(first[[id_col]]))
-  valid  <- Filter(function(b) unit_ok(b, rules), split(first, first[[id_col]]))
+  valid  <- Filter(function(b) unit_ok(b, rules),
+                   split(first, first[[id_col]], drop = TRUE))
 
   max_tries <- control$constraint_max_tries %||% 50L
   tries <- 1L
   while (length(valid) < target && tries < max_tries) {
     nxt <- gen_one()
-    ok  <- Filter(function(b) unit_ok(b, rules), split(nxt, nxt[[id_col]]))
+    ok  <- Filter(function(b) unit_ok(b, rules),
+                  split(nxt, nxt[[id_col]], drop = TRUE))
     valid <- c(valid, ok)
     tries <- tries + 1L
   }

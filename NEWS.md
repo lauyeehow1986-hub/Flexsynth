@@ -1,3 +1,10 @@
+# flexsynth 0.3.5
+
+## Bug fixes
+
+* Pruned 1-level / constant factor predictors (such as upstream missingness `.na_*` indicators on observed target rows or constant factors) via `prune_linear_predictors()` before `stats::glm()` / `stats::model.matrix()` across `norm`, `normrank`, `pmm`, `logreg`, `polyreg`, and `poisson` (including clean intercept-only/marginal fallback and unseen-level pruning for GLMs), eliminating `contrasts can be applied only to factors with 2 or more levels` errors under mixed/parametric synthesis.
+* Added `drop = TRUE` when grouping by unit/foreign-key identifiers in `synth_skeleton()`, `synthesise_once_conditional()`, `apply_constraints()`, `dp_contribution_bound()`, `reconcile_sum_rules()`, and `detect_monotone_temporal_cols()` so `factor` identifiers carrying unused levels never create phantom empty blocks (`replacement has 1 row, data has 0`).
+
 # flexsynth 0.3.4
 
 ## Bug fixes & improvements

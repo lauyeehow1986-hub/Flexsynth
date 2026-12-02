@@ -26,7 +26,7 @@ dp_scalar_cap <- function(dp) {
 dp_contribution_bound <- function(data, id, cap) {
   gid <- data[[id]]
   idx <- seq_len(nrow(data))
-  groups <- split(idx, gid)
+  groups <- split(idx, gid, drop = TRUE)
   over <- lengths(groups) > cap
   if (!any(over)) return(list(data = data, dropped = 0L))
   keep <- unlist(lapply(groups, function(rows) {

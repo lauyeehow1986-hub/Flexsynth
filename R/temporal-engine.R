@@ -257,11 +257,11 @@ detect_monotone_temporal <- function(data, st, temp_cols, mono_opt = "auto") {
   for (v in temp_cols) {
     x <- rdat[[v]]
     if (anyDuplicated(ids) == 0L) next
-    ok_mono <- all(vapply(split(x, ids), function(u) {
+    ok_mono <- all(vapply(split(x, ids, drop = TRUE), function(u) {
       u <- u[is.finite(u)]
       length(u) < 2L || all(diff(u) >= -1e-9)
     }, logical(1)))
-    has_inc <- any(vapply(split(x, ids), function(u) {
+    has_inc <- any(vapply(split(x, ids, drop = TRUE), function(u) {
       u <- u[is.finite(u)]
       length(u) >= 2L && any(diff(u) > 1e-9)
     }, logical(1)))

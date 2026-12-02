@@ -238,7 +238,7 @@ apply_sum_rules <- function(syn, sum_rules, tables_real) {
     if (!length(p_cols)) next
     fk_col <- p_cols[1L]
     is_int <- is.integer(tables_real[[sr$child_table]][[sr$child_col]])
-    groups <- split(seq_len(nrow(c_df)), c_df[[fk_col]])
+    groups <- split(seq_len(nrow(c_df)), c_df[[fk_col]], drop = TRUE)
     p_idx  <- match(names(groups), as.character(p_df[[fk_col]]))
     vals   <- as.numeric(c_df[[sr$child_col]])
     for (gi in seq_along(groups)) {
