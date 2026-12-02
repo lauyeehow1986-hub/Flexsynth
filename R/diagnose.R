@@ -161,10 +161,22 @@ pmse_diagnostics <- function(real, syn, vars, propensity = "logistic") {
     logical(1))]
   if (!length(keep)) return(NULL)
 
-  stacked <- rbind(real[keep], syn[keep])
+  r_sub <- real[keep]
+  s_sub <- syn[keep]
   for (v in keep) {
-    if (is_temporal(stacked[[v]])) stacked[[v]] <- temporal_to_numeric(stacked[[v]])
+    if (is_temporal(r_sub[[v]]) || is_temporal(s_sub[[v]])) {
+      r_sub[[v]] <- temporal_to_numeric(r_sub[[v]])
+      s_sub[[v]] <- temporal_to_numeric(s_sub[[v]])
+    } else if (is.factor(r_sub[[v]]) || is.factor(s_sub[[v]]) ||
+               is.character(r_sub[[v]]) || is.character(s_sub[[v]])) {
+      rc <- as.character(r_sub[[v]])
+      sc <- as.character(s_sub[[v]])
+      lev <- union(unique(rc[!is.na(rc)]), unique(sc[!is.na(sc)]))
+      r_sub[[v]] <- factor(rc, levels = lev)
+      s_sub[[v]] <- factor(sc, levels = lev)
+    }
   }
+  stacked <- rbind(r_sub, s_sub)
   z <- c(rep(0L, nrow(real)), rep(1L, nrow(syn)))
   N <- length(z)
   cc <- nrow(syn) / N

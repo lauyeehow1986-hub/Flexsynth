@@ -1,7 +1,7 @@
 Package: flexsynth
 Type: Package
 Title: Flexible Synthetic Data for Relational and Temporal Data
-Version: 0.3.0
+Version: 0.3.1
 Authors@R: person(given = "Yee How", family = "Lau",
     email = "lauyeehow1986@gmail.com", role = c("aut", "cre", "cph"))
 Description: Generates utility-oriented synthetic data for flat, nested,

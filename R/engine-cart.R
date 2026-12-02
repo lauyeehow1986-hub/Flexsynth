@@ -101,19 +101,43 @@ synth_skeleton <- function(data, st, control) {
 # time positions without refitting -- essential for the transition model).
 # ---------------------------------------------------------------------------
 
-# Coerce character/logical predictors to factors; optionally align factor levels
-# to a reference frame so rpart does not choke on unseen levels in new data.
-prep_predictors <- function(x, levels_from = NULL) {
+# Coerce character/logical predictors to factors; optionally collapse very
+# high-cardinality unordered factors to prevent exponential 2^(k-1) split
+# searches in rpart, and align factor levels to a reference frame at apply time.
+prep_predictors <- function(x, levels_from = NULL, max_levels = NULL) {
   x <- as.data.frame(x, stringsAsFactors = FALSE)
+  other_lbl <- ".flexsynth_other"
   for (nm in names(x)) {
     if (is.character(x[[nm]]) || is.logical(x[[nm]])) {
       x[[nm]] <- factor(x[[nm]])
     }
   }
-  if (!is.null(levels_from)) {
+  if (is.null(levels_from)) {
+    if (!is.null(max_levels) && is.numeric(max_levels) && max_levels >= 2L) {
+      for (nm in names(x)) {
+        col <- x[[nm]]
+        if (is.factor(col) && !is.ordered(col) && nlevels(col) > max_levels) {
+          ch <- as.character(col)
+          tab <- sort(table(ch), decreasing = TRUE)
+          keep_k <- min(length(tab), as.integer(max_levels) - 1L)
+          top_levs <- names(tab)[seq_len(keep_k)]
+          mapped <- ifelse(is.na(ch) | ch %in% top_levs, ch, other_lbl)
+          x[[nm]] <- factor(mapped, levels = c(top_levs, other_lbl))
+        }
+      }
+    }
+  } else {
     for (nm in names(x)) {
       if (is.factor(levels_from[[nm]])) {
-        x[[nm]] <- factor(x[[nm]], levels = levels(levels_from[[nm]]))
+        ref_levs <- levels(levels_from[[nm]])
+        if (other_lbl %in% ref_levs) {
+          ch <- as.character(x[[nm]])
+          unseen <- !is.na(ch) & !(ch %in% ref_levs)
+          if (any(unseen)) ch[unseen] <- other_lbl
+          x[[nm]] <- factor(ch, levels = ref_levs)
+        } else {
+          x[[nm]] <- factor(x[[nm]], levels = ref_levs)
+        }
       }
     }
   }
@@ -160,14 +184,19 @@ cart_fit <- function(y, xtrain, control, bootstrap = isTRUE(control$proper)) {
     stop("method = \"cart\" needs the 'rpart' package. install.packages(\"rpart\").",
          call. = FALSE)
   }
-  xtrain <- prep_predictors(xtrain)
   yy <- y
   if (isTRUE(bootstrap)) {                      # posterior-predictive approximation
     bi <- sample.int(length(y), length(y), replace = TRUE)
     yy <- y[bi]
     xtrain <- xtrain[bi, , drop = FALSE]
   }
+  if (length(unique(yy[!is.na(yy)])) <= 1L) {
+    xtrain <- prep_predictors(xtrain)
+    return(list(fit = NULL, y = yy, tr_leaf = rep(1L, length(yy)), xref = xtrain))
+  }
   method <- if (is.numeric(yy)) "anova" else "class"
+  max_lv <- if (method == "class" && length(unique(yy[!is.na(yy)])) >= 3L) 16L else 64L
+  xtrain <- prep_predictors(xtrain, max_levels = max_lv)
   ctrl_args <- utils::modifyList(list(minbucket = 5L, cp = 1e-4), control$cart)
   df <- data.frame(.y = yy, xtrain, check.names = FALSE)
   fit <- rpart::rpart(.y ~ ., data = df, method = method,
@@ -177,6 +206,9 @@ cart_fit <- function(y, xtrain, control, bootstrap = isTRUE(control$proper)) {
 
 # Draw synthetic values for new rows from a model returned by cart_fit().
 cart_apply <- function(model, xsyn) {
+  if (is.null(model$fit)) {
+    return(sample_draw(model$y, nrow(xsyn), proper = FALSE))
+  }
   xsyn <- prep_predictors(xsyn, levels_from = model$xref)
   draw_from_leaves(model$y, model$tr_leaf, predict_leaves(model$fit, xsyn))
 }

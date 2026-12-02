@@ -1,3 +1,25 @@
+# flexsynth 0.3.1
+
+## Bug Fixes & Stability Hardening
+
+* Fixed an `rpart` crash (`number of rows of matrices must match`) in `cart_fit()`
+  and `fit_var()` whenever a target column (including 1-level factors or
+  longitudinal missingness indicators that are 100% observed at visit 1 and
+  partially missing at follow-up visits, such as in `survival::pbcseq`) has at
+  most one unique non-missing value. Single-class targets now short-circuit
+  cleanly without invoking classification tree splitting.
+
+* Prevented exponential `2^(k - 1)` split hangs in `rpart` when high-cardinality
+  unordered categorical columns are used as predictors (including cross-table
+  predictors in linked Snowflake/Star/Bridge schemas) by lumping rare tail
+  levels into `.flexsynth_other` inside `prep_predictors()` and mapping unseen
+  levels consistently at `cart_apply()` time.
+
+* Fixed a spurious `invalid factor level, NA generated` warning inside
+  `diagnose()` (`pmse_diagnostics()`) when stacking real and synthetic frames
+  whose factor columns (such as regenerated `factor` unit IDs) carry distinct
+  level sets; temporal columns are also normalised prior to `rbind()`.
+
 # flexsynth 0.3.0
 
 ## Star, Fan, Snowflake, Bridge & Diamond Relational Schemas

@@ -51,6 +51,10 @@ fit_var <- function(y, xtrain, preds, method, control) {
     stop(sprintf("method '%s' cannot synthesise a categorical variable.", method),
          call. = FALSE)
   }
+  y_obs <- y[!is.na(y)]
+  if (length(unique(y_obs)) <= 1L && isTRUE(spec$needs_predictors)) {
+    spec <- get_method("sample")
+  }
   list(spec = spec, model = spec$fit(y, xtrain, control))
 }
 
