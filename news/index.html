@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">flexsynth</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.3.5</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.3.6</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -44,9 +44,17 @@
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Changelog</h1>
-      <small>Source: <a href="https://github.com/lauyeehow1986-hub/Flexsynth/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
+      <small>Source: <a href="https://github.com/lauyeehow1986-hub/Flexsynth/blob/v0.3.6/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.3.6" id="flexsynth-036">flexsynth 0.3.6<a class="anchor" aria-label="anchor" href="#flexsynth-036"></a></h2>
+<div class="section level3">
+<h3 id="bug-fixes-0-3-6">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-0-3-6"></a></h3>
+<ul><li>Bounded unordered categorical response cardinality (<code>&gt; 20</code> levels -&gt; top 19 + catch-all during tree construction only) in <code>ctree_fit()</code> to eliminate cubic <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>O</mi><mo stretchy="false" form="prefix">(</mo><mo stretchy="false" form="prefix">(</mo><msub><mi>K</mi><mi>y</mi></msub><msub><mi>K</mi><mi>x</mi></msub><msup><mo stretchy="false" form="postfix">)</mo><mn>3</mn></msup><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">O((K_y K_x)^3)</annotation></semantics></math> covariance hangs in <code><a href="https://rdrr.io/pkg/partykit/man/ctree.html" class="external-link">partykit::ctree()</a></code> on high-cardinality targets (<code>vcd::Baseball</code> <code>name2</code>), while still sampling full uncollapsed original values from terminal leaves.</li>
+<li>Dropped unused factor response levels (<code><a href="https://rdrr.io/r/base/droplevels.html" class="external-link">droplevels()</a></code>) and checked effective class count before setting predictor collapsing limits in <code>cart_fit()</code>, eliminating <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>O</mi><mo stretchy="false" form="prefix">(</mo><msup><mn>2</mn><mrow><mi>K</mi><mo>−</mo><mn>1</mn></mrow></msup><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">O(2^{K-1})</annotation></semantics></math><code>rpart()</code> C-level hangs when a 3+ level factor target has only <code>&lt;= 2</code> observed levels in a training subset (<code>caret::Sacramento</code> Star schema) while preserving all declared factor levels in synthetic draws.</li>
+</ul></div>
+</div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.3.5" id="flexsynth-035">flexsynth 0.3.5<a class="anchor" aria-label="anchor" href="#flexsynth-035"></a></h2>
 <div class="section level3">
