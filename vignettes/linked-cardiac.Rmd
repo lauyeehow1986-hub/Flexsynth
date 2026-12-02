@@ -39,14 +39,20 @@ patients <- data.frame(
 
 adm <- do.call(rbind, lapply(patients$id, function(pid) {
   k <- 1 + rpois(1, 0.6)
+  t0 <- as.Date("2024-01-01") + sample(0:120, k, replace = TRUE)
+  los <- 1 + rpois(k, 3)
   data.frame(id = pid, admission_id = seq_len(k),
-             los_days = 1 + rpois(k, 3))
+             admit_date = t0, los_days = los,
+             discharge_date = t0 + los)
 }))
 
 labs <- do.call(rbind, lapply(seq_len(nrow(adm)), function(i) {
   k <- 1 + rpois(1, 2)
+  span <- as.numeric(adm$discharge_date[i] - adm$admit_date[i])
+  off <- sample(0:max(0, span), k, replace = TRUE)
   data.frame(id = adm$id[i], admission_id = adm$admission_id[i],
              lab_number = seq_len(k),
+             lab_date = adm$admit_date[i] + off,
              analyte = sample(c("troponin", "LDL", "creatinine"), k, replace = TRUE),
              value   = round(abs(rnorm(k, 2, 1.5)), 2))
 }))
@@ -92,8 +98,14 @@ syn <- as.list(res)
 check_linkage(res)
 
 # every synthetic lab points at a real (synthetic) admission — no orphans
-all(paste(syn$labs$id, syn$labs$admission_id) %in%
-    paste(syn$admissions$id, syn$admissions$admission_id))
+adm_idx <- match(paste(syn$labs$id, syn$labs$admission_id),
+                 paste(syn$admissions$id, syn$admissions$admission_id))
+all(!is.na(adm_idx))
+
+# native Date columns keep chronological & parent-interval integrity automatically
+all(syn$admissions$admit_date <= syn$admissions$discharge_date)
+all(syn$labs$lab_date >= syn$admissions$admit_date[adm_idx] &
+    syn$labs$lab_date <= syn$admissions$discharge_date[adm_idx])
 ```
 
 ## Per-table diagnostics

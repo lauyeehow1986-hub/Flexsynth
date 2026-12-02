@@ -4,13 +4,13 @@
 \alias{rule}
 \title{Declare a synthesis constraint}
 \usage{
-rule(expr, scope = c("row", "unit"), label = NULL)
+rule(expr, scope = c("row", "unit"), label = NULL, table = NULL)
 }
 \arguments{
 \item{expr}{A logical expression over the column names, e.g. \code{dbp <= sbp}.
 With \code{scope = "row"} it is evaluated across a unit's rows and must be \code{TRUE}
 for every row. With \code{scope = "unit"} it is evaluated once per unit (the
-columns are that unit's rows in positional order) and must return \code{TRUE} —
+columns are that unit's rows in positional order) and must return \code{TRUE} --
 use this for temporal logic such as \code{all(diff(los) >= 0)}. Missing (\code{NA})
 results are treated as satisfied.}
 
@@ -18,6 +18,10 @@ results are treated as satisfied.}
 
 \item{label}{Optional human-readable label; defaults to the deparsed
 expression.}
+
+\item{table}{Optional table name when supplying constraints to
+\code{\link[=synth_linked]{synth_linked()}}. \code{NULL} (default) infers the table from the referenced
+column names.}
 }
 \value{
 A \code{flexsynth_rule} object.
@@ -28,7 +32,7 @@ Capture a logical rule the synthetic data must satisfy. Rules are enforced by
 }
 \details{
 The expression is written in terms of the data's column names and is \strong{not}
-evaluated when \code{rule()} is called — it is captured and checked later against
+evaluated when \code{rule()} is called -- it is captured and checked later against
 the synthetic data.
 }
 \examples{

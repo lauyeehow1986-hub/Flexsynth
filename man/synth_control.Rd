@@ -15,6 +15,7 @@ synth_control(
   cart = list(),
   forest = list(),
   constraint_max_tries = 50L,
+  temporal = temporal_control(),
   parallel = FALSE
 )
 }
@@ -31,7 +32,7 @@ globally. \code{NULL} uses the call-level \code{method}.}
 
 \item{smoothing}{Numeric-variable kernel smoothing. \code{NULL} (default) is
 \strong{auto}: smooth numeric variables that look continuous (more than 20
-distinct values), so their draws are not confined to the observed values —
+distinct values), so their draws are not confined to the observed values --
 improving marginal realism and reducing exact-value replication. \code{TRUE} /
 \code{"density"} smooths every numeric variable; \code{FALSE} / \code{"none"} disables
 smoothing; a character vector smooths exactly the named variables. Auto
@@ -56,6 +57,10 @@ forest backends. For \code{forest}, \code{ntree} (number of trees, default 10) a
 
 \item{constraint_max_tries}{Integer; how many times \code{\link[=synth]{synth()}} may regenerate
 while rejection-sampling to satisfy \code{constraints}. Defaults to 50.}
+
+\item{temporal}{A \code{\link[=temporal_control]{temporal_control()}} object (or \code{"auto"}, \code{"codec_only"},
+\code{"off"}) governing native \code{Date}, \code{POSIXct}, \code{POSIXlt}, \code{difftime}, and
+\code{hms} synthesis. Defaults to \code{temporal_control()}.}
 
 \item{parallel}{Controls parallel generation of the \code{m} synthetic replicates.
 \code{FALSE} (default) synthesises serially. \code{TRUE} uses all available workers

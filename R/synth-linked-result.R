@@ -1,7 +1,7 @@
 # Constructor + methods for the object returned by synth_linked().
 
 new_synth_linked_result <- function(syn, m, n, hierarchy, method, privacy,
-                                    seed, call) {
+                                    seed, call, proper = FALSE) {
   structure(
     list(
       syn = syn,                     # named list (m == 1) or list of them
@@ -10,6 +10,7 @@ new_synth_linked_result <- function(syn, m, n, hierarchy, method, privacy,
       hierarchy = hierarchy,
       method = method,
       privacy = privacy,
+      proper = isTRUE(proper),
       seed = seed,
       call = call
     ),
@@ -53,6 +54,13 @@ print.synth_linked_result <- function(x, ...) {
 #' @param ... Unused.
 #' @return A named list of synthetic `data.frame`s (for `m == 1`).
 #' @export
+#' @examples
+#' p <- data.frame(id = 1:10, age = 41:50)
+#' a <- data.frame(id = 1:10, admission_id = 1L, los = 1:10)
+#' res <- synth_linked(list(p = p, a = a), list(p = ~ id, a = ~ id / admission_id),
+#'                     list(p = "id", a = c("id", "admission_id")),
+#'                     method = "sample", seed = 1)
+#' names(as.list(res))
 as.list.synth_linked_result <- function(x, ...) {
   if (x$m == 1L) {
     x$syn

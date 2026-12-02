@@ -6,11 +6,13 @@
 distance_scales <- function(ref, vars) {
   stats::setNames(lapply(vars, function(v) {
     x <- ref[[v]]
-    if (is.numeric(x)) {
-      rng <- suppressWarnings(diff(range(x, na.rm = TRUE)))
-      list(type = "numeric", range = if (is.finite(rng) && rng > 0) rng else 1)
+    if (is_ordered_continuous(x)) {
+      xv <- if (is_temporal(x)) temporal_to_numeric(x) else as.numeric(x)
+      rng <- suppressWarnings(diff(range(xv, na.rm = TRUE)))
+      list(type = "numeric", temporal = is_temporal(x),
+           range = if (is.finite(rng) && rng > 0) rng else 1)
     } else {
-      list(type = "categorical")
+      list(type = "categorical", temporal = FALSE)
     }
   }), vars)
 }
@@ -22,8 +24,14 @@ nn_distance <- function(a, b, vars, scales, exclude_self = FALSE) {
   nb <- nrow(b)
   p  <- length(vars)
   out <- numeric(nrow(a))
-  bcols <- lapply(vars, function(v) b[[v]])
-  acols <- lapply(vars, function(v) a[[v]])
+  bcols <- lapply(seq_along(vars), function(j) {
+    col <- b[[vars[j]]]
+    if (isTRUE(scales[[j]]$temporal)) temporal_to_numeric(col) else col
+  })
+  acols <- lapply(seq_along(vars), function(j) {
+    col <- a[[vars[j]]]
+    if (isTRUE(scales[[j]]$temporal)) temporal_to_numeric(col) else col
+  })
   for (i in seq_len(nrow(a))) {
     di <- numeric(nb)
     for (j in seq_len(p)) {

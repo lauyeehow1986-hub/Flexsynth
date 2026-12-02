@@ -8,6 +8,9 @@
 ^data-raw$
 ^\.github$
 ^CLAUDE\.md$
+^AGENTS\.md$
+^\.agents$
+^task\.md$
 ^docs$
 ^LICENSE\.md$
 ^README\.Rmd$

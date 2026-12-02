@@ -26,7 +26,7 @@
 #'   `mtry` (predictors tried per tree, default all) are recognised.
 #' @param smoothing Numeric-variable kernel smoothing. `NULL` (default) is
 #'   **auto**: smooth numeric variables that look continuous (more than 20
-#'   distinct values), so their draws are not confined to the observed values —
+#'   distinct values), so their draws are not confined to the observed values --
 #'   improving marginal realism and reducing exact-value replication. `TRUE` /
 #'   `"density"` smooths every numeric variable; `FALSE` / `"none"` disables
 #'   smoothing; a character vector smooths exactly the named variables. Auto
@@ -34,6 +34,9 @@
 #'   unsmoothed unless named explicitly.
 #' @param constraint_max_tries Integer; how many times [synth()] may regenerate
 #'   while rejection-sampling to satisfy `constraints`. Defaults to 50.
+#' @param temporal A [temporal_control()] object (or `"auto"`, `"codec_only"`,
+#'   `"off"`) governing native `Date`, `POSIXct`, `POSIXlt`, `difftime`, and
+#'   `hms` synthesis. Defaults to `temporal_control()`.
 #' @param parallel Controls parallel generation of the `m` synthetic replicates.
 #'   `FALSE` (default) synthesises serially. `TRUE` uses all available workers
 #'   (`getOption("mc.cores")`, else [parallel::detectCores()]); a positive
@@ -57,8 +60,10 @@ synth_control <- function(visit_sequence = NULL,
                           cart = list(),
                           forest = list(),
                           constraint_max_tries = 50L,
+                          temporal = temporal_control(),
                           parallel = FALSE) {
   count_model <- match.arg(count_model)
+  temporal <- normalise_temporal_control(temporal)
   if (!is.null(visit_sequence) && !is.character(visit_sequence)) {
     stop("`visit_sequence` must be NULL or a character vector.", call. = FALSE)
   }
@@ -106,6 +111,7 @@ synth_control <- function(visit_sequence = NULL,
       cart = cart,
       forest = forest,
       constraint_max_tries = as.integer(constraint_max_tries),
+      temporal = temporal,
       parallel = parallel
     ),
     class = "synth_control"

@@ -21,7 +21,7 @@ parallel_workers <- function(parallel) {
 # for more than one worker and there is more than one replicate to make, the work
 # is spread over a PSOCK cluster; otherwise it runs serially in-process (the exact
 # current code path). `seed` (when supplied) seeds independent L'Ecuyer streams so
-# a parallel run is reproducible for a fixed (seed, worker count) — the streams
+# a parallel run is reproducible for a fixed (seed, worker count) -- the streams
 # differ from the single serial stream, which is inherent to parallel RNG, so a
 # parallel result is not expected to equal the serial one.
 run_replicates <- function(m, gen_fun, control, seed) {

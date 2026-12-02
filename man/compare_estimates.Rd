@@ -15,9 +15,10 @@ compare_estimates(
 )
 }
 \arguments{
-\item{real}{The real \code{data.frame}.}
+\item{real}{The real \code{data.frame} (or named list of tables for linked data).}
 
-\item{syn}{A \code{synth_result} (pooled) or a synthetic \code{data.frame}.}
+\item{syn}{A \code{synth_result} or \code{synth_linked_result} (pooled), or a single
+synthetic \code{data.frame} / table list.}
 
 \item{analysis}{A function of one \code{data.frame} returning a fitted model
 (\code{coef()}/\code{vcov()}) or a \code{list(estimate =, variance =)}.}
@@ -35,8 +36,8 @@ A \code{flexsynth_utility} object; \verb{$estimates} has \code{term}, \code{est_
 }
 \description{
 Fit the same analysis on the real data and on the synthetic data and compare
-the estimates. This is the \emph{analysis-specific} utility measure — "does my
-regression come out the same?" — complementing the general marginal / pMSE
+the estimates. This is the \emph{analysis-specific} utility measure -- "does my
+regression come out the same?" -- complementing the general marginal / pMSE
 diagnostics of \code{\link[=diagnose]{diagnose()}}. For each term it reports the confidence-interval
 overlap (Karr et al. 2006; 1 = identical intervals, 0 = just touching,
 negative = disjoint) and the standardised difference of the estimates on the

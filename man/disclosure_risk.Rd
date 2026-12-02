@@ -12,7 +12,8 @@ disclosure_risk(
   holdout = NULL,
   max_records = 2000L,
   seed = NULL,
-  ...
+  ...,
+  entity_join = FALSE
 )
 }
 \arguments{
@@ -41,6 +42,10 @@ pairwise distances tractable. Default 2000.}
 \item{seed}{Optional integer seed for the subsampling.}
 
 \item{...}{Unused.}
+
+\item{entity_join}{Logical; when \code{TRUE} on linked multi-table input, also
+computes entity-level joined identity risk across the root table and its
+child summaries, returned as \code{attr(res, "entity")}.}
 }
 \value{
 A \code{flexsynth_disclosure} object (or \code{flexsynth_disclosure_list}) with
@@ -52,21 +57,21 @@ trained on. Four complementary measures are computed:
 }
 \details{
 \itemize{
-\item \strong{Replicated uniques} — records that are unique in the real data on
+\item \strong{Replicated uniques} -- records that are unique in the real data on
 the quasi-identifiers and are nonetheless reproduced exactly in the
 synthetic data. These are the classic identity-disclosure risks.
-\item \strong{Distance to closest record (DCR)} — for each synthetic record, the
+\item \strong{Distance to closest record (DCR)} -- for each synthetic record, the
 Gower distance to the nearest real record. A DCR of 0 is an exact copy.
 The synthetic-to-real distances are compared against the real-to-real
 nearest-neighbour distances: if synthetic records are not systematically
 closer to real records than real records are to each other, identity risk
 is low.
-\item \strong{Membership inference} — if a \code{holdout} of records \emph{not} used for
+\item \strong{Membership inference} -- if a \code{holdout} of records \emph{not} used for
 synthesis is supplied, an attacker who guesses "member" for records close
 to the synthetic data is simulated. The reported AUC (0.5 = no advantage)
 and advantage (\code{2 * AUC - 1}) measure how well training membership can be
 inferred.
-\item \strong{Attribute disclosure (TCAP)} — if a sensitive \code{target} column is
+\item \strong{Attribute disclosure (TCAP)} -- if a sensitive \code{target} column is
 named, the Target Correct Attribution Probability (Taub, Elliot et al.):
 an attacker who knows a real record's quasi-identifier keys reads the
 conditional distribution of the target off the synthetic records that share

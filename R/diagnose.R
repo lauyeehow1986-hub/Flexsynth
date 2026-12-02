@@ -38,7 +38,21 @@ tv_distance <- function(xr, xs) {
 univariate_diagnostics <- function(real, syn, vars) {
   rows <- lapply(vars, function(v) {
     xr <- real[[v]]; xs <- syn[[v]]
-    if (is.numeric(xr)) {
+    if (is_temporal(xr)) {
+      nr <- temporal_to_numeric(xr)
+      ns <- temporal_to_numeric(xs)
+      data.frame(
+        variable  = v,
+        type      = "temporal",
+        real_mean = mean(nr, na.rm = TRUE),
+        syn_mean  = mean(ns, na.rm = TRUE),
+        real_sd   = stats::sd(nr, na.rm = TRUE),
+        syn_sd    = stats::sd(ns, na.rm = TRUE),
+        distance  = ecdf_gap(nr, ns),
+        metric    = "ks",
+        stringsAsFactors = FALSE
+      )
+    } else if (is.numeric(xr)) {
       data.frame(
         variable  = v,
         type      = "numeric",
@@ -51,7 +65,6 @@ univariate_diagnostics <- function(real, syn, vars) {
         stringsAsFactors = FALSE
       )
     } else {
-      novel <- setdiff(unique(as.character(xs)), unique(as.character(xr)))
       data.frame(
         variable  = v,
         type      = if (is.logical(xr)) "logical" else "categorical",
@@ -69,10 +82,15 @@ univariate_diagnostics <- function(real, syn, vars) {
 # --- correlation structure ------------------------------------------------
 
 correlation_diagnostics <- function(real, syn, vars) {
-  num <- vars[vapply(vars, function(v) is.numeric(real[[v]]), logical(1))]
+  num <- vars[vapply(vars, function(v) is_ordered_continuous(real[[v]]), logical(1))]
   if (length(num) < 2L) return(NULL)
-  cr <- stats::cor(real[num], use = "pairwise.complete.obs")
-  cs <- stats::cor(syn[num],  use = "pairwise.complete.obs")
+  to_num_df <- function(df) {
+    cols <- lapply(num, function(v)
+      if (is_temporal(df[[v]])) temporal_to_numeric(df[[v]]) else as.numeric(df[[v]]))
+    as.data.frame(stats::setNames(cols, num))
+  }
+  cr <- suppressWarnings(stats::cor(to_num_df(real), use = "pairwise.complete.obs"))
+  cs <- suppressWarnings(stats::cor(to_num_df(syn),  use = "pairwise.complete.obs"))
   ut <- upper.tri(cr)
   diff <- (cr - cs)[ut]
   diff <- diff[is.finite(diff)]
@@ -144,6 +162,9 @@ pmse_diagnostics <- function(real, syn, vars, propensity = "logistic") {
   if (!length(keep)) return(NULL)
 
   stacked <- rbind(real[keep], syn[keep])
+  for (v in keep) {
+    if (is_temporal(stacked[[v]])) stacked[[v]] <- temporal_to_numeric(stacked[[v]])
+  }
   z <- c(rep(0L, nrow(real)), rep(1L, nrow(syn)))
   N <- length(z)
   cc <- nrow(syn) / N
@@ -200,15 +221,15 @@ pmse_diagnostics <- function(real, syn, vars, propensity = "logistic") {
 #'
 #' Four views are reported:
 #' \itemize{
-#'   \item **Univariate** — per-variable marginal fit: a Kolmogorov-Smirnov
+#'   \item **Univariate** -- per-variable marginal fit: a Kolmogorov-Smirnov
 #'     statistic for numeric variables and a total-variation distance for
 #'     categorical ones (both in \eqn{[0, 1]}; smaller is better).
-#'   \item **Correlation** — the Frobenius and mean absolute difference between
+#'   \item **Correlation** -- the Frobenius and mean absolute difference between
 #'     the real and synthetic numeric correlation matrices.
-#'   \item **Association** — the mean and maximum absolute difference between the
+#'   \item **Association** -- the mean and maximum absolute difference between the
 #'     real and synthetic categorical association (Cramer's V) matrices, so
 #'     dependence between factor variables is checked, not just numeric ones.
-#'   \item **Propensity (pMSE)** — a descriptive utility score: a model is fitted to
+#'   \item **Propensity (pMSE)** -- a descriptive utility score: a model is fitted to
 #'     tell real from synthetic records; when they are indistinguishable the
 #'     propensity mean squared error sits near its null expectation, so the
 #'     logistic model's `ratio` is near 1 (larger means more distinguishable).
@@ -246,6 +267,7 @@ diagnose <- function(real, syn, vars = NULL, propensity = "logistic", ...) {
   if (!is.character(propensity) || length(propensity) != 1L ||
       is.na(propensity) || !propensity %in% c("logistic", "cart"))
     stop("`propensity` must be either \"logistic\" or \"cart\".", call. = FALSE)
+  hier <- if (inherits(syn, "synth_linked_result")) syn$hierarchy else NULL
   syn <- as_diag_frame(syn)
 
   if (is.list(real) && !is.data.frame(real) &&
@@ -254,6 +276,30 @@ diagnose <- function(real, syn, vars = NULL, propensity = "logistic", ...) {
     if (!length(tbls)) stop("`real` and `syn` share no table names.", call. = FALSE)
     out <- stats::setNames(lapply(tbls, function(t)
       diagnose(real[[t]], syn[[t]], vars = vars, propensity = propensity)), tbls)
+    ct <- data.frame(
+      table    = tbls,
+      n_real   = vapply(tbls, function(t) nrow(real[[t]]), integer(1)),
+      n_syn    = vapply(tbls, function(t) nrow(syn[[t]]), integer(1)),
+      count_ks = NA_real_,
+      stringsAsFactors = FALSE
+    )
+    if (!is.null(hier)) {
+      ppk_map <- hier$parent_pk %||% hier$fk
+      for (i in seq_along(tbls)) {
+        t <- tbls[i]
+        p <- hier$parent[[t]]
+        if (!is.na(p) && p %in% tbls) {
+          cr <- tabulate(match(key_string(real[[t]], hier$fk[[t]]),
+                               key_string(real[[p]], ppk_map[[t]])),
+                         nbins = nrow(real[[p]]))
+          cs <- tabulate(match(key_string(syn[[t]], hier$fk[[t]]),
+                               key_string(syn[[p]], ppk_map[[t]])),
+                         nbins = nrow(syn[[p]]))
+          ct$count_ks[i] <- ecdf_gap(cr, cs)
+        }
+      }
+    }
+    attr(out, "cross_table") <- ct
     return(structure(out, class = "flexsynth_diagnostics_list"))
   }
 
@@ -356,6 +402,11 @@ print.flexsynth_diagnostics_list <- function(x, ...) {
 #' @param ... Passed to the underlying plotting calls.
 #' @return `x`, invisibly.
 #' @export
+#' @examples
+#' df <- data.frame(id = 1:30, x = rnorm(30))
+#' res <- synth(df, ~ id, method = "sample", seed = 1)
+#' d <- diagnose(df, res, vars = "x")
+#' plot(d)
 plot.flexsynth_diagnostics <- function(x, vars = NULL, max_panels = 12L, ...) {
   vv <- vars %||% x$vars
   vv <- intersect(vv, x$vars)
@@ -369,7 +420,19 @@ plot.flexsynth_diagnostics <- function(x, vars = NULL, max_panels = 12L, ...) {
   cs <- grDevices::adjustcolor("#d62728", alpha.f = 0.5)   # synthetic
   for (v in vv) {
     xr <- x$real[[v]]; xs <- x$syn[[v]]
-    if (is.numeric(xr)) {
+    if (is_temporal(xr)) {
+      nr <- temporal_to_numeric(xr); ns <- temporal_to_numeric(xs)
+      nr <- nr[is.finite(nr)]; ns <- ns[is.finite(ns)]
+      dr <- stats::density(nr); ds <- stats::density(ns)
+      graphics::plot(range(dr$x, ds$x), range(0, dr$y, ds$y), type = "n",
+                     xlab = v, ylab = "density", main = v, xaxt = "n")
+      sp <- temporal_spec(xr)
+      at_x <- pretty(range(dr$x, ds$x), n = 4)
+      lbls <- format(temporal_from_numeric(at_x, sp, snap = FALSE))
+      graphics::axis(1, at = at_x, labels = lbls, cex.axis = 0.75)
+      graphics::polygon(dr$x, dr$y, col = cr, border = NA)
+      graphics::polygon(ds$x, ds$y, col = cs, border = NA)
+    } else if (is.numeric(xr)) {
       dr <- stats::density(xr[!is.na(xr)]); ds <- stats::density(xs[!is.na(xs)])
       graphics::plot(range(dr$x, ds$x), range(0, dr$y, ds$y), type = "n",
                      xlab = v, ylab = "density", main = v)

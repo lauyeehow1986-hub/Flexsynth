@@ -3,7 +3,7 @@
 # `rbind_rows()` is an optional data.table fast-path: it uses
 # `data.table::rbindlist` when the (Suggested) data.table package is installed
 # and falls back to `do.call(rbind, ...)` otherwise, so behaviour never depends
-# on data.table being present — only speed does. `constant_within()` is a
+# on data.table being present -- only speed does. `constant_within()` is a
 # vectorised base-R replacement for a per-column `tapply()` loop. Both avoid the
 # quadratic / per-group-closure costs that dominate on large longitudinal data.
 

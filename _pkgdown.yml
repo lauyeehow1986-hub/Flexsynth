@@ -13,10 +13,15 @@ reference:
       - synth_linked
 
   - title: Configuration
-    desc: Tuning knobs and the opt-in differential-privacy control.
+    desc: Tuning knobs, native temporal controls, relational schema builders, and differential privacy.
     contents:
       - synth_control
+      - temporal_control
       - dp_control
+      - rel_schema
+      - rel_fk
+      - rule_sum
+      - as_rel_schema
 
   - title: Methods
     desc: The synthesis-method registry and how to extend it.
@@ -59,6 +64,7 @@ articles:
       - valid-inference
       - nested-longitudinal
       - linked-cardiac
+      - star-and-fan-schemas
       - differential-privacy
 
 news:

@@ -43,7 +43,7 @@
 #' }
 #' Categorical variables carry their domain in their type: `factor` and `logical`
 #' columns use their declared levels (public metadata, no leakage). In the `"dp"`
-#' and `"public"` modes a bare `character` column is refused — convert it to a
+#' and `"public"` modes a bare `character` column is refused -- convert it to a
 #' `factor` with its full `levels` so the category set is public.
 #'
 #' @param epsilon Positive privacy-loss budget. Smaller = more private, less
@@ -57,12 +57,12 @@
 #'   (each person contributes at most one row); rows beyond the cap are dropped
 #'   by per-person subsampling before measuring. Set this from public domain
 #'   knowledge when a person legitimately has several rows. For a longitudinal DP
-#'   release (a `structure` with a nesting index), this must be `>= 2` — it caps
-#'   the transition sensitivity — and the per-person prefix of that many rows is
+#'   release (a `structure` with a nesting index), this must be `>= 2` -- it caps
+#'   the transition sensitivity -- and the per-person prefix of that many rows is
 #'   kept in temporal order. For a linked DP release ([synth_linked()]) it is the
-#'   maximum children kept per parent — a single integer applied to every child
+#'   maximum children kept per parent -- a single integer applied to every child
 #'   table, or a **named** vector/list keyed by child-table name (e.g.
-#'   `list(admissions = 8, labs = 20)`) — and the root cap is always 1.
+#'   `list(admissions = 8, labs = 20)`) -- and the root cap is always 1.
 #' @param mechanism Noise mechanism: `"laplace"` (pure \eqn{\epsilon}-DP) or
 #'   `"gaussian"` (approximate DP with zCDP composition; needs `delta > 0`).
 #' @param dependence Dependence structure of the generative model: `"tree"`
@@ -75,10 +75,10 @@
 #'   conditionals. A number in `(0, 1)` instead spends only that fraction of the
 #'   marginal budget on a cheap all-pairs scan used **solely** to select the tree,
 #'   then concentrates the remaining `1 - structure_frac` on re-measuring just the
-#'   \eqn{d - 1} chosen edges (plus the `d` one-way marginals) — so the budget
+#'   \eqn{d - 1} chosen edges (plus the `d` one-way marginals) -- so the budget
 #'   lands on the parameters that survive into the model instead of on pairs that
 #'   are discarded. Structure selection tolerates noise well, so a small slice
-#'   (e.g. `0.2`–`0.3`) usually sharpens the retained edges, more so as the number
+#'   (e.g. `0.2`-`0.3`) usually sharpens the retained edges, more so as the number
 #'   of variables grows. Both passes compose into the same exact
 #'   (\eqn{\epsilon}, \eqn{\delta}) budget. Inert for `dependence = "independent"`,
 #'   for fewer than three variables (the tree is then trivial), and for
@@ -100,14 +100,14 @@
 #'   (\eqn{\epsilon}, \eqn{\delta}) (zCDP for Gaussian, pure \eqn{\epsilon} for
 #'   Laplace). The network is forward-sampled ancestrally (no PGM inference), so
 #'   like the tree it stays inference-free. `degree` is capped to `d - 1`, and a
-#'   high fan-in makes each family a `(degree + 1)`-way histogram — the same
+#'   high fan-in makes each family a `(degree + 1)`-way histogram -- the same
 #'   `bins^(degree + 1)` cell-count warning as `treewidth` applies. Requires
 #'   `dependence = "tree"`; it is an **alternative** to `structure_frac` and to
 #'   `select = "adaptive"` (setting either alongside `degree > 1` is an error), and
 #'   is refused on longitudinal / linked releases. Ignored when `degree = 1`.
 #' @param select How the marginals that make up the model are chosen, for a flat
 #'   [synth()] release. `"fixed"` (default) measures a predetermined set (all
-#'   one-way marginals, plus — for `dependence = "tree"` — pairwise marginals),
+#'   one-way marginals, plus -- for `dependence = "tree"` -- pairwise marginals),
 #'   exactly as described above; every existing path is unchanged. `"adaptive"`
 #'   opts into an **AIM-style** iterative selector: after measuring the one-way
 #'   marginals it builds the dependency model one marginal at a time, at each step
@@ -118,13 +118,13 @@
 #'   \eqn{\epsilon} for Laplace); the number of rounds is fixed in advance from the
 #'   variable count and `treewidth`, so the accounting is data-independent. Unlike
 #'   `structure_frac` (which picks a tree from one free noisy scan), adaptive
-#'   selection is model-error-guided *and* — at `treewidth >= 2` — can measure
+#'   selection is model-error-guided *and* -- at `treewidth >= 2` -- can measure
 #'   marginals that form loops, capturing higher-order interactions a Chow-Liu tree
 #'   structurally cannot. Ignores `dependence` and `structure_frac` (supply
-#'   `treewidth` / `select_frac` instead — setting `structure_frac` alongside is an
+#'   `treewidth` / `select_frac` instead -- setting `structure_frac` alongside is an
 #'   error). `"aim"` is **Full AIM**: it lifts the adaptive selector's
 #'   running-intersection constraint, so the exponential mechanism may pick *loopy*
-#'   marginals — a pair between two variables already in the model, the cycle a
+#'   marginals -- a pair between two variables already in the model, the cycle a
 #'   junction-tree selector structurally cannot close. Because a loopy set has no
 #'   forward junction-tree sampler, `"aim"` reconciles the whole measured set (the
 #'   `d` one-way marginals plus the selected pairs) into one graphical model over a
@@ -138,13 +138,13 @@
 #'   selectors are currently **flat-table only**: `"adaptive"` / `"aim"` on a
 #'   longitudinal or linked structure is refused.
 #' @param treewidth Adaptive selection only. Maximum clique size minus one in the
-#'   junction-tree model — the ceiling on interaction order the model can hold.
+#'   junction-tree model -- the ceiling on interaction order the model can hold.
 #'   `1` (default) builds a tree (each measured marginal is a pair; equivalent
 #'   *model class* to `dependence = "tree"`, but selected adaptively). `2` lets the
 #'   selector measure three-way marginals whose variables form triangles, so
 #'   pairwise-invisible three-way structure survives, and `3` measures four-way
 #'   cliques (interactions no three-way marginal can see, e.g. a 3-bit parity).
-#'   Higher clique orders cost more per cell — a `(w+1)`-way histogram over `bins`
+#'   Higher clique orders cost more per cell -- a `(w+1)`-way histogram over `bins`
 #'   cells per axis is `bins^(w+1)` cells, so the per-cell DP noise grows fast; a
 #'   warning is raised when that count is large (`bins` is the numeric proxy;
 #'   low-cardinality factor cliques are smaller). Raise it only when interactions
@@ -153,17 +153,17 @@
 #'   triangles). Ignored unless `select = "adaptive"` or `select = "aim"`.
 #' @param anneal Adaptive (`"adaptive"` / `"aim"`) selection only. `FALSE`
 #'   (default) uses a fixed-round schedule with a uniform per-round budget. `TRUE`
-#'   opts into **AIM-style budget annealing** — a data-adaptive round schedule: the
+#'   opts into **AIM-style budget annealing** -- a data-adaptive round schedule: the
 #'   `d` one-way marginals take a fair fixed share, then the marginal measurements
 #'   and their exponential-mechanism selections start at a small per-round quantum
 #'   (large noise) and **double** whenever a round's measured signal fails to beat
 #'   its noise floor (AIM's \eqn{\sigma}-halving rule). After a baseline number of
-#'   selection rounds — the spanning cliques for `"adaptive"`, the treewidth-capped
-#'   new pairs for `"aim"` — any **surplus** budget is spent on extra rounds that
+#'   selection rounds -- the spanning cliques for `"adaptive"`, the treewidth-capped
+#'   new pairs for `"aim"` -- any **surplus** budget is spent on extra rounds that
 #'   re-measure the worst-fit already-measured marginal (inverse-variance combined,
 #'   so \eqn{\rho} / \eqn{\epsilon} adds exactly). The final round absorbs the exact
 #'   remainder, so the total spend is still exactly (\eqn{\epsilon}, \eqn{\delta})
-#'   — now over a **variable** number of rounds chosen from the data. For
+#'   -- now over a **variable** number of rounds chosen from the data. For
 #'   `select = "adaptive"` the model stays a spanning junction tree (no PGM
 #'   inference), so refinement can only sharpen the measured cliques; for
 #'   `select = "aim"` the annealed set is triangulated and reconciled with
@@ -181,10 +181,10 @@
 #'   `select = "aim"`.
 #' @param estimator How the measured marginals are turned into the generative
 #'   model, for a flat [synth()] tree or adaptive release. `"local"` (default)
-#'   is every existing path unchanged: each marginal is used **locally** — the
+#'   is every existing path unchanged: each marginal is used **locally** -- the
 #'   tree takes the root's one-way and each edge's raw noisy 2-way as
 #'   \eqn{P(\text{child} \mid \text{parent})}, the adaptive junction tree each
-#'   clique's own array — so the other one-way marginals, and the disagreement
+#'   clique's own array -- so the other one-way marginals, and the disagreement
 #'   between overlapping noisy marginals, are discarded. `"pgm"` opts into
 #'   **Private-PGM inference** (McKenna et al.'s MST / graphical-model
 #'   estimation): the *whole* set of measured marginals is reconciled into the
@@ -193,7 +193,7 @@
 #'   plus entropic mirror descent, and the model is sampled from that. Because a
 #'   tree (or the adaptive junction tree) has bounded treewidth, the inference is
 #'   exact and cheap. Reconciliation is **pure post-processing** of the
-#'   already-privatised marginals, so it spends **no extra budget** — the
+#'   already-privatised marginals, so it spends **no extra budget** -- the
 #'   (\eqn{\epsilon}, \eqn{\delta}) is identical to the same release with
 #'   `"local"`; only the fitted model changes. It denoises (overlapping marginals
 #'   are made mutually consistent) and lets the otherwise-discarded one-way
@@ -216,11 +216,11 @@
 #'   explains (through the marginals measured so far) no longer looks surprising and
 #'   the budget is steered to the genuinely worst-fit interaction. `"independence"`
 #'   is the cheaper opt-out: it scores a pair by how far its true joint sits from
-#'   the **product of its one-way marginals** — the reference the other selectors
+#'   the **product of its one-way marginals** -- the reference the other selectors
 #'   use, and Full AIM's behaviour before this became the default. The model
-#'   reference is read from the already-privatised marginals — reconciled each round
+#'   reference is read from the already-privatised marginals -- reconciled each round
 #'   and projected onto the candidate (a not-yet-measured pair projects across
-#'   cliques of the junction tree) — so it is **pure post-processing**: the
+#'   cliques of the junction tree) -- so it is **pure post-processing**: the
 #'   exponential mechanism's sensitivity and the exact (\eqn{\epsilon}, \eqn{\delta})
 #'   are **identical** to `"independence"`; only which marginals get selected
 #'   changes. `"model"` costs extra computation (a reconciliation per selection
@@ -236,7 +236,7 @@
 #'   structure as fixed context nodes, so each child variable's single strongest
 #'   predictor may be a parent variable or another child variable. The synthetic
 #'   parent's already-drawn value then conditions the child draw, so cross-table
-#'   statistical dependence — not just referential integrity — survives the noise.
+#'   statistical dependence -- not just referential integrity -- survives the noise.
 #'   Costs extra budget (the added joints compose into the same
 #'   (\eqn{\epsilon}, \eqn{\delta})); `FALSE` (default) keeps child variables on
 #'   their own within-table marginals. Ignored by flat / longitudinal `synth()`
@@ -248,8 +248,8 @@
 #'   first (temporally earliest) child row, and a first-order Markov transition
 #'   matrix \eqn{P(v_t \mid v_{t-1})} is measured per variable over consecutive
 #'   within-unit rows (ordered by the child's own key index). Sensitivities differ
-#'   by histogram — initial marginals at the parent's path cap, transitions at
-#'   `path_cap[parent] * (branching_cap - 1)` — and fold into the same exact
+#'   by histogram -- initial marginals at the parent's path cap, transitions at
+#'   `path_cap[parent] * (branching_cap - 1)` -- and fold into the same exact
 #'   (\eqn{\epsilon}, \eqn{\delta}) budget. Pass `TRUE` to model every eligible
 #'   child table (a child with a branching cap \eqn{\ge} 2 and at least one
 #'   variable), or a character vector of child-table names to model only those.
@@ -260,12 +260,12 @@
 #'   table's initial-state model is cross-conditioned on the synthetic parent
 #'   (adding the parent-by-child joints at the same first-row sensitivity as the
 #'   initial marginals), and the transition chain then carries that parent
-#'   dependence across the trajectory — the parent shapes where a trajectory
+#'   dependence across the trajectory -- the parent shapes where a trajectory
 #'   starts, while the transitions stay parent-free, so the only extra cost is the
 #'   initial-state joints. `FALSE` (default) treats child rows as exchangeable.
 #'   Ignored by flat / longitudinal `synth()` releases (which pick the DP Markov
 #'   engine straight from the `structure` formula).
-#' @param baseline Longitudinal releases. Names of **subject-invariant** columns —
+#' @param baseline Longitudinal releases. Names of **subject-invariant** columns --
 #'   baseline covariates that do not change across a unit's rows (e.g. birth sex, a
 #'   baseline measurement). These are held **exactly constant** within each
 #'   synthetic unit: they are modelled once in the initial-state model (so their
@@ -286,10 +286,10 @@
 #'   values condition its next value. `1` (default) is the first-order model
 #'   \eqn{P(v_t \mid v_{t-1})}; `2` gives \eqn{P(v_t \mid v_{t-1}, v_{t-2})}, and so
 #'   on. Higher orders capture momentum but need a larger row cap: the order must be
-#'   at most `max_rows_per_person - 1` — for a linked release, one less than the
+#'   at most `max_rows_per_person - 1` -- for a linked release, one less than the
 #'   **branching cap** of each longitudinally-modelled child (validated per table).
 #'   A unit then contributes at most `cap - order` transition tuples per variable,
-#'   so the transition sensitivity — and hence the noise — actually *drops* with
+#'   so the transition sensitivity -- and hence the noise -- actually *drops* with
 #'   order, at the price of a finer conditioning grid (sparser cells) and of not
 #'   modelling the earliest rows' own dynamics separately: rows before position
 #'   `order + 1` are generated by marginalising the same measured tensor, which is
@@ -297,16 +297,16 @@
 #'   release and, uniformly, to every longitudinally-modelled linked child; ignored
 #'   by flat releases and non-longitudinal linked children.
 #' @param transition_cross Longitudinal releases. Number of **other** variables
-#'   (each at lag 1) that additionally condition each variable's transition —
+#'   (each at lag 1) that additionally condition each variable's transition --
 #'   moving from \eqn{P(v_t \mid v_{t-1}, \dots)} to also conditioning on
 #'   \eqn{u_{t-1}} for the `transition_cross` most strongly associated companions
 #'   `u`. Cross-parents are selected automatically and budget-neutrally from the
 #'   pairwise marginals the Chow-Liu tree already measures (contemporaneous mutual
-#'   information, a leak-free proxy for lag-1 cross-predictiveness) — for a linked
-#'   child that means its own within-child pairwise marginals — so
+#'   information, a leak-free proxy for lag-1 cross-predictiveness) -- for a linked
+#'   child that means its own within-child pairwise marginals -- so
 #'   `transition_cross > 0` requires `dependence = "tree"`. Adding conditioning
-#'   columns does **not** change the (\eqn{\epsilon}, \eqn{\delta}) budget — a
-#'   transition tuple still lands in exactly one cell — it trades budget-free
+#'   columns does **not** change the (\eqn{\epsilon}, \eqn{\delta}) budget -- a
+#'   transition tuple still lands in exactly one cell -- it trades budget-free
 #'   structure for cell sparsity, so keep it small. `0` (default) conditions each
 #'   variable on its own past only. Applies to a longitudinal `synth()` release and
 #'   to every longitudinally-modelled linked child; ignored by flat releases and
@@ -318,14 +318,14 @@
 #'   *initial state* on the synthetic parent; the parent's influence then rides
 #'   the own-lag chain and decays. `transition_parent = p` instead re-injects the
 #'   (subject-invariant) parent attributes into the transition tensor at **every**
-#'   step — moving from \eqn{P(v_t \mid v_{t-1}, \dots)} to also conditioning on
+#'   step -- moving from \eqn{P(v_t \mid v_{t-1}, \dots)} to also conditioning on
 #'   the parent's \eqn{w} for the `p` parent attributes `w` most strongly
-#'   associated with `v` — so parent \eqn{\to} child dependence stays anchored
+#'   associated with `v` -- so parent \eqn{\to} child dependence stays anchored
 #'   across the whole trajectory rather than washing out. The parents are selected
 #'   automatically and **budget-neutrally** from the parent-by-child joints that
 #'   the cross-conditioned initial state already measures, so it costs nothing in
 #'   the (\eqn{\epsilon}, \eqn{\delta}) budget (a transition tuple still lands in
-#'   exactly one cell — same sensitivity, same histogram count), trading
+#'   exactly one cell -- same sensitivity, same histogram count), trading
 #'   budget-free structure for cell sparsity. Because it reuses those joints,
 #'   `transition_parent > 0` **requires `cross_table = TRUE`** for the child (an
 #'   error is raised otherwise). `0` (default) leaves the transitions parent-free
@@ -342,15 +342,15 @@
 #'   variables, used as public, data-independent bin edges. How variables *not*
 #'   named here are handled depends on `domain`.
 #' @param domain How the discrete domain is chosen for variables without public
-#'   metadata: `"dp"` (default) estimates numeric bin edges — and discovers bare
-#'   `character` category sets by DP set-union — under differential privacy and
+#'   metadata: `"dp"` (default) estimates numeric bin edges -- and discovers bare
+#'   `character` category sets by DP set-union -- under differential privacy and
 #'   accounts for the cost; `"public"` requires `bounds` for every numeric variable
 #'   and public `factor` levels for every categorical (error otherwise) and spends
 #'   no budget on the domain; `"data"` reads edges / levels from the data with a
 #'   warning and *excludes* that step from the accounting (non-rigorous;
 #'   benchmarking only).
 #' @param domain_frac Fraction of the privacy budget spent learning the domain
-#'   under `domain = "dp"` (default `0.1`) — numeric bin edges (exponential-mechanism
+#'   under `domain = "dp"` (default `0.1`) -- numeric bin edges (exponential-mechanism
 #'   quantiles) and `character` category sets (DP set-union). The slice is shared
 #'   across those operations and composed with the marginal measurements, so the
 #'   total spend is exactly (\eqn{\epsilon}, \eqn{\delta}). Ignored unless some
@@ -596,14 +596,16 @@ dp_control <- function(epsilon,
   }
   if (!is.null(bounds)) {
     if (!is.list(bounds) || is.null(names(bounds)) || any(names(bounds) == "")) {
-      stop("`bounds` must be a named list of numeric c(lower, upper) pairs.",
+      stop("`bounds` must be a named list of numeric or temporal c(lower, upper) pairs.",
            call. = FALSE)
     }
-    ok <- vapply(bounds, function(b)
-      is.numeric(b) && length(b) == 2L && all(is.finite(b)) && b[1L] < b[2L],
-      logical(1))
+    ok <- vapply(bounds, function(b) {
+      if (!is_ordered_continuous(b) || length(b) != 2L) return(FALSE)
+      bv <- if (is_temporal(b)) temporal_to_numeric(b) else as.numeric(b)
+      all(is.finite(bv)) && bv[1L] < bv[2L]
+    }, logical(1))
     if (!all(ok)) {
-      stop("each entry of `bounds` must be numeric c(lower, upper) with lower < upper.",
+      stop("each entry of `bounds` must be numeric or temporal c(lower, upper) with lower < upper.",
            call. = FALSE)
     }
   }

@@ -78,7 +78,7 @@ and its association with the other variables, without letting missingness
 cascade through predictors. The indicators are not returned.
 
 Supplying \code{constraints} (see \code{\link[=rule]{rule()}}) keeps only synthetic units whose rows
-satisfy every rule, regenerating until enough valid units are collected — so
+satisfy every rule, regenerating until enough valid units are collected -- so
 logical and within-unit temporal constraints are honoured without breaking
 the nested structure.
 

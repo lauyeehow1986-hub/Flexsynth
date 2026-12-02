@@ -1,3 +1,54 @@
+# flexsynth 0.3.0
+
+## Star, Fan, Snowflake, Bridge & Diamond Relational Schemas
+
+* New declarative relational schema builder `rel_schema()`, with `rel_fk()`,
+  `rule_sum()`, and `as_rel_schema()` (supporting `dm` coercion when
+  installed). `synth_linked()` now supports 3NF surrogate primary keys,
+  Star `N:1` multi-parent facts with immutable `"lookup"` dimensions and
+  conditional assortative FK co-assignment, Snowflake multi-hop ancestor
+  conditioning, associative `M:N` bridges, and deterministic Diamond
+  foreign-key coherence.
+
+* Fan schema chasm-trap fix (`rel_schema(..., sibling_bridge = "cluster")`):
+  bottom-up per-parent sibling count and cluster summaries preserve
+  cross-sibling correlations and correlated child counts. `rule_sum()`
+  enforces compositional parent-child sum conservation.
+
+* Track B (DP) `synth_linked()` now supports `rel_schema` with 0-sensitivity
+  `"lookup"` dimensions, 3NF surrogate primary keys, and Diamond FK coherence.
+
+## Native Temporal & Chronological Synthesis
+
+* Native zero-conversion support for `Date`, `POSIXct` (preserving `tzone`),
+  `POSIXlt`, `difftime` (preserving `units`), `hms`, and `ITime` across
+  Track A, Track B (DP), `diagnose()`, and `disclosure_risk()`.
+
+* New `temporal_control()` wired into `synth_control()` automatically detects
+  intra-row chronological chains (`admit_date <= proc_date <= discharge_date`),
+  longitudinal monotone waiting times, parent-interval bounds (`[0, 1]`
+  containment), cyclical calendar predictors, and empirical resolution quantum
+  snapping.
+
+* Track B (DP) fail-closed domain enforcement: `Date`/`POSIXct`/`difftime`/`hms`
+  columns are routed through accounted quantile/grid discretisation rather
+  than unaccounted `character` fallback, and unrecognised S3 classes fail
+  closed under `domain = "public"` / `"dp"`.
+
+## Linked-Engine Parity, Methods & Multi-Table Inference
+
+* `synth_linked()` now supports MAR missingness indicators,
+  `count_model = "conditional"` on child tables, auto-smoothing, and
+  table-scoped `rule(..., table = )` constraints.
+
+* `method = "forest"` now accelerates with `ranger` when installed (respecting
+  `_R_CHECK_LIMIT_CORES_` thread caps) with bagged `rpart` fallback; added
+  built-in `"pmm"`, `"logreg"`, `"polyreg"`, and `"poisson"` methods.
+
+* `pool_synth()` and `compare_estimates()` now support `synth_linked_result`,
+  `diagnose()` attaches `cross_table` child-count summaries, and
+  `disclosure_risk()` supports `entity_join = TRUE`.
+
 # flexsynth 0.2.1
 
 ## Statistical and disclosure-risk corrections

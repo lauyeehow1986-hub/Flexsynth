@@ -73,21 +73,21 @@ tcap_risk <- function(real, syn, keys, target, max_records) {
 #' trained on. Four complementary measures are computed:
 #'
 #' \itemize{
-#'   \item **Replicated uniques** — records that are unique in the real data on
+#'   \item **Replicated uniques** -- records that are unique in the real data on
 #'     the quasi-identifiers and are nonetheless reproduced exactly in the
 #'     synthetic data. These are the classic identity-disclosure risks.
-#'   \item **Distance to closest record (DCR)** — for each synthetic record, the
+#'   \item **Distance to closest record (DCR)** -- for each synthetic record, the
 #'     Gower distance to the nearest real record. A DCR of 0 is an exact copy.
 #'     The synthetic-to-real distances are compared against the real-to-real
 #'     nearest-neighbour distances: if synthetic records are not systematically
 #'     closer to real records than real records are to each other, identity risk
 #'     is low.
-#'   \item **Membership inference** — if a `holdout` of records *not* used for
+#'   \item **Membership inference** -- if a `holdout` of records *not* used for
 #'     synthesis is supplied, an attacker who guesses "member" for records close
 #'     to the synthetic data is simulated. The reported AUC (0.5 = no advantage)
 #'     and advantage (`2 * AUC - 1`) measure how well training membership can be
 #'     inferred.
-#'   \item **Attribute disclosure (TCAP)** — if a sensitive `target` column is
+#'   \item **Attribute disclosure (TCAP)** -- if a sensitive `target` column is
 #'     named, the Target Correct Attribution Probability (Taub, Elliot et al.):
 #'     an attacker who knows a real record's quasi-identifier keys reads the
 #'     conditional distribution of the target off the synthetic records that share
@@ -120,6 +120,9 @@ tcap_risk <- function(real, syn, keys, target, max_records) {
 #'   computations (each of real / synthetic is sampled down to this); keeps the
 #'   pairwise distances tractable. Default 2000.
 #' @param seed Optional integer seed for the subsampling.
+#' @param entity_join Logical; when `TRUE` on linked multi-table input, also
+#'   computes entity-level joined identity risk across the root table and its
+#'   child summaries, returned as `attr(res, "entity")`.
 #' @param ... Unused.
 #'
 #' @return A `flexsynth_disclosure` object (or `flexsynth_disclosure_list`) with
@@ -136,7 +139,8 @@ tcap_risk <- function(real, syn, keys, target, max_records) {
 #' disclosure_risk(df, res, quasi = c("age", "sex"))
 disclosure_risk <- function(real, syn, quasi = NULL, target = NULL,
                             holdout = NULL, max_records = 2000L, seed = NULL,
-                            ...) {
+                            ..., entity_join = FALSE) {
+  hier <- if (inherits(syn, "synth_linked_result")) syn$hierarchy else NULL
   syn <- as_risk_frame(syn)
 
   if (is.list(real) && !is.data.frame(real) &&
@@ -155,10 +159,15 @@ disclosure_risk <- function(real, syn, quasi = NULL, target = NULL,
     out <- stats::setNames(lapply(tbls, function(t) {
       # A target applies only to the table that contains it.
       tgt <- if (!is.null(target) && target %in% names(real[[t]])) target else NULL
-      disclosure_risk(real[[t]], syn[[t]], quasi = quasi, target = tgt,
+      qt  <- if (is.list(quasi) && !is.null(names(quasi))) quasi[[t]] else quasi
+      disclosure_risk(real[[t]], syn[[t]], quasi = qt, target = tgt,
                       holdout = if (is.null(holdout)) NULL else holdout[[t]],
                       max_records = max_records, seed = seed)
     }), tbls)
+    if (isTRUE(entity_join)) {
+      ent <- compute_entity_risk(real, syn, hier, quasi, max_records, seed)
+      attr(out, "entity") <- ent
+    }
     return(structure(out, class = "flexsynth_disclosure_list"))
   }
 
@@ -301,6 +310,64 @@ print.flexsynth_disclosure <- function(x, ...) {
   invisible(x)
 }
 
+# Entity-level joined disclosure risk across linked tables (attaches child row
+# counts + numeric/temporal summary means onto the root-entity grain).
+compute_entity_risk <- function(real, syn, hier, quasi, max_records, seed) {
+  tbls <- intersect(names(real), names(syn))
+  root_t <- if (!is.null(hier)) {
+    roles <- hier$roles %||% stats::setNames(
+      ifelse(is.na(hier$parent), "entity", "fact"), hier$names
+    )
+    rs <- hier$order[vapply(hier$order, function(t)
+      is.na(hier$parent[[t]]) && !identical(roles[[t]], "lookup"), logical(1))]
+    if (length(rs)) rs[1L] else tbls[1L]
+  } else tbls[1L]
+  root_pk <- if (!is.null(hier)) hier$keys[[root_t]] else names(real[[root_t]])[1L]
+
+  build_entity_frame <- function(tabs) {
+    base <- tabs[[root_t]]
+    rk   <- key_string(base, root_pk)
+    q_root <- if (is.list(quasi) && !is.null(names(quasi))) quasi[[root_t]]
+              else setdiff(names(base), root_pk)
+    q_root <- intersect(q_root, names(base))
+    out <- if (length(q_root)) base[q_root] else data.frame(.row = seq_len(nrow(base)))
+    for (t in setdiff(tbls, root_t)) {
+      if (!is.null(hier) && identical(hier$roles[[t]], "lookup")) next
+      fk_use <- if (!is.null(hier) && identical(hier$parent[[t]], root_t)) hier$fk[[t]]
+                else intersect(root_pk, names(tabs[[t]]))
+      ppk_use <- if (!is.null(hier) && identical(hier$parent[[t]], root_t))
+        (hier$parent_pk[[t]] %||% fk_use) else root_pk
+      if (!length(fk_use) || length(fk_use) != length(ppk_use)) next
+      ck <- key_string(tabs[[t]], fk_use)
+      pk_vals <- key_string(base, ppk_use)
+      out[[paste0(".n_", t)]] <- as.integer(tabulate(match(ck, pk_vals), length(pk_vals)))
+      qt <- if (is.list(quasi) && !is.null(names(quasi))) quasi[[t]]
+            else setdiff(names(tabs[[t]]), fk_use)
+      qt <- intersect(qt, names(tabs[[t]]))
+      m_idx <- match(ck, pk_vals)
+      for (v in qt) {
+        col <- tabs[[t]][[v]]
+        if (is_ordered_continuous(col)) {
+          nv <- if (is_temporal(col)) temporal_to_numeric(col) else as.numeric(col)
+          agg <- tapply(nv, factor(m_idx, levels = seq_along(pk_vals)), mean, na.rm = TRUE)
+          vec <- as.numeric(agg)
+          vec[!is.finite(vec)] <- 0
+          out[[paste0(".mean_", t, "_", v)]] <- vec
+        }
+      }
+    }
+    out$.row <- NULL
+    out
+  }
+
+  er <- build_entity_frame(real)
+  es <- build_entity_frame(syn)
+  common <- intersect(names(er), names(es))
+  if (!length(common)) return(NULL)
+  disclosure_risk(er[common], es[common], quasi = common,
+                  max_records = max_records, seed = seed)
+}
+
 #' @export
 print.flexsynth_disclosure_list <- function(x, ...) {
   cat("<flexsynth_disclosure_list>", length(x), "tables\n\n")
@@ -310,4 +377,62 @@ print.flexsynth_disclosure_list <- function(x, ...) {
     cat("\n")
   }
   invisible(x)
+}
+
+# Entity-level joined disclosure risk across linked tables (attaches child row
+# counts + numeric/temporal summary means onto the root-entity grain).
+compute_entity_risk <- function(real, syn, hier, quasi, max_records, seed) {
+  tbls <- intersect(names(real), names(syn))
+  root_t <- if (!is.null(hier)) {
+    roles <- hier$roles %||% stats::setNames(
+      ifelse(is.na(hier$parent), "entity", "fact"), hier$names
+    )
+    rs <- hier$order[vapply(hier$order, function(t)
+      is.na(hier$parent[[t]]) && !identical(roles[[t]], "lookup"), logical(1))]
+    if (length(rs)) rs[1L] else tbls[1L]
+  } else tbls[1L]
+  root_pk <- if (!is.null(hier)) hier$keys[[root_t]] else names(real[[root_t]])[1L]
+
+  build_entity_frame <- function(tabs) {
+    base <- tabs[[root_t]]
+    rk   <- key_string(base, root_pk)
+    q_root <- if (is.list(quasi) && !is.null(names(quasi))) quasi[[root_t]]
+              else setdiff(names(base), root_pk)
+    q_root <- intersect(q_root, names(base))
+    out <- if (length(q_root)) base[q_root] else data.frame(.row = seq_len(nrow(base)))
+    for (t in setdiff(tbls, root_t)) {
+      if (!is.null(hier) && identical(hier$roles[[t]], "lookup")) next
+      fk_use <- if (!is.null(hier) && identical(hier$parent[[t]], root_t)) hier$fk[[t]]
+                else intersect(root_pk, names(tabs[[t]]))
+      ppk_use <- if (!is.null(hier) && identical(hier$parent[[t]], root_t))
+        (hier$parent_pk[[t]] %||% fk_use) else root_pk
+      if (!length(fk_use) || length(fk_use) != length(ppk_use)) next
+      ck <- key_string(tabs[[t]], fk_use)
+      pk_vals <- key_string(base, ppk_use)
+      out[[paste0(".n_", t)]] <- as.integer(tabulate(match(ck, pk_vals), length(pk_vals)))
+      qt <- if (is.list(quasi) && !is.null(names(quasi))) quasi[[t]]
+            else setdiff(names(tabs[[t]]), fk_use)
+      qt <- intersect(qt, names(tabs[[t]]))
+      m_idx <- match(ck, pk_vals)
+      for (v in qt) {
+        col <- tabs[[t]][[v]]
+        if (is_ordered_continuous(col)) {
+          nv <- if (is_temporal(col)) temporal_to_numeric(col) else as.numeric(col)
+          agg <- tapply(nv, factor(m_idx, levels = seq_along(pk_vals)), mean, na.rm = TRUE)
+          vec <- as.numeric(agg)
+          vec[!is.finite(vec)] <- 0
+          out[[paste0(".mean_", t, "_", v)]] <- vec
+        }
+      }
+    }
+    out$.row <- NULL
+    out
+  }
+
+  er <- build_entity_frame(real)
+  es <- build_entity_frame(syn)
+  common <- intersect(names(er), names(es))
+  if (!length(common)) return(NULL)
+  disclosure_risk(er[common], es[common], quasi = common,
+                  max_records = max_records, seed = seed)
 }

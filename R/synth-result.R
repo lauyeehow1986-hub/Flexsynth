@@ -58,6 +58,10 @@ print.synth_result <- function(x, ...) {
 #' @param ... Unused.
 #' @return The synthetic `data.frame` (for `m == 1`).
 #' @export
+#' @examples
+#' df <- data.frame(id = 1:20, x = rnorm(20))
+#' res <- synth(df, ~ id, method = "sample", seed = 1)
+#' head(as.data.frame(res))
 as.data.frame.synth_result <- function(x, ...) {
   if (x$m == 1L) {
     x$syn

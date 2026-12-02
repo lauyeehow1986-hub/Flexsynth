@@ -33,7 +33,7 @@
 #' cascade through predictors. The indicators are not returned.
 #'
 #' Supplying `constraints` (see [rule()]) keeps only synthetic units whose rows
-#' satisfy every rule, regenerating until enough valid units are collected — so
+#' satisfy every rule, regenerating until enough valid units are collected -- so
 #' logical and within-unit temporal constraints are honoured without breaking
 #' the nested structure.
 #'
@@ -117,6 +117,10 @@ synth <- function(data,
   ## missingness is preserved and conditional on the other variables without
   ## cascading through predictors. Indicators are stripped from the output.
   orig_names <- names(data)
+  tprep      <- temporal_prepare_table(data, synth_cols, tuning)
+  data       <- tprep$data
+  synth_cols <- tprep$synth_cols
+
   prep       <- prepare_missingness(data, synth_cols)
   data       <- prep$data
   synth_cols <- prep$synth_cols
@@ -132,16 +136,26 @@ synth <- function(data,
   }
 
   # Resolve the NULL (auto) smoothing default against the value columns: smooth
-  # the ones that look continuous (indicator factors are never numeric).
-  tuning <- resolve_smoothing(tuning, data, setdiff(synth_cols, ind_names))
+  # the ones that look continuous (indicator factors and raw temporal anchors
+  # are excluded by default so calendar periodicity is preserved).
+  temp_anchors <- setdiff(tprep$temp_cols,
+                          c(names(tprep$chains), names(tprep$intervals)))
+  smooth_cands <- setdiff(synth_cols, c(ind_names, temp_anchors))
+  tuning <- resolve_smoothing(tuning, data, smooth_cands)
 
   subj_cols <- subject_level_cols(data, st$id, synth_cols)
   time_cols <- setdiff(synth_cols, subj_cols)   # keeps synth_cols order
+  mono_cols <- if (isTRUE(tprep$active) && identical(tprep$tc$mode, "auto"))
+    detect_monotone_temporal(data, st, intersect(time_cols, tprep$temp_cols),
+                             tprep$tc$monotone)
+  else character(0)
 
   gen_one <- function() {
     syn <- synthesise_once(data, st, subj_cols, time_cols, fixed_cols,
-                           methods, tuning, na_map)
+                           methods, tuning, na_map, tprep = tprep,
+                           mono_cols = mono_cols)
     syn <- impose_missingness(syn, na_map)      # NA where indicator TRUE; drop it
+    syn <- temporal_restore_table(syn, tprep)
     syn[orig_names]                             # original columns / order
   }
   gen_fun <- if (is.null(rules)) gen_one

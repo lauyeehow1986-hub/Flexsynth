@@ -6,26 +6,28 @@
 \usage{
 synth_linked(
   tables,
-  structures,
-  keys,
+  structures = NULL,
+  keys = NULL,
   method = "cart",
   constraints = NULL,
   tuning = synth_control(),
   privacy = NULL,
   m = 1,
   seed = NULL,
-  ...
+  ...,
+  schema = NULL
 )
 }
 \arguments{
 \item{tables}{Named list of input \code{data.frame}s (one per table).}
 
 \item{structures}{Named list of one-sided formulas, one per table, giving
-each table's nesting hierarchy (e.g. \code{~ id / admission_id}).}
+each table's nesting hierarchy (e.g. \code{~ id / admission_id}). Optional when
+\code{schema} is supplied.}
 
 \item{keys}{Named list of character vectors giving each table's key columns.
 The last column is the table's own index; the leading columns are the
-foreign key into its parent.}
+foreign key into its parent. Optional when \code{schema} is supplied.}
 
 \item{method}{Synthesis method applied per variable unless overridden.}
 
@@ -42,6 +44,10 @@ emitted if supplied here (Track A) and it is an error under \code{privacy} (DP).
 \item{seed}{Optional integer seed for reproducibility.}
 
 \item{...}{Reserved for future use.}
+
+\item{schema}{Optional \code{\link[=rel_schema]{rel_schema()}} object describing Star, Fan, Snowflake,
+Associative Bridge, 3NF surrogate PK, or Diamond FK DAG topologies. When
+supplied, takes precedence over \code{keys}.}
 }
 \value{
 A \code{synth_linked_result}. Use \code{\link[=as.list]{as.list()}} (for \code{m == 1}) or \verb{$syn} to
@@ -72,7 +78,7 @@ Passing \code{privacy = dp_control(...)} selects differentially private synthesi
 (Track B) with a formal (\eqn{\epsilon}, \eqn{\delta}) guarantee at the
 \strong{root-entity} grain: adding or removing one root individual (its root row
 and all descendant rows) changes the release within the budget. Contribution
-is bounded hierarchically — \code{max_rows_per_person} gives the maximum children
+is bounded hierarchically -- \code{max_rows_per_person} gives the maximum children
 kept per parent for each child table (a single integer for all child tables,
 or a named list keyed by table name); the root cap is 1. Each table's variable
 marginals and a children-per-parent count histogram are measured under one
@@ -86,8 +92,8 @@ dependence) and its repeated rows are treated as exchangeable. Two opt-ins in
 attributes (so parent \eqn{\to} child dependence, not just referential
 integrity, survives the noise), and \code{longitudinal = TRUE} (or a character
 vector of child-table names) models a child's repeated rows as a within-unit
-DP Markov trajectory — an initial-state model plus per-variable
-\eqn{P(v_t \mid v_{t-1})} transitions — so within-table longitudinal structure
+DP Markov trajectory -- an initial-state model plus per-variable
+\eqn{P(v_t \mid v_{t-1})} transitions -- so within-table longitudinal structure
 such as visit-to-visit autocorrelation is retained; the two combine. A
 longitudinally-modelled child needs a branching cap \eqn{\ge} 2 in
 \code{max_rows_per_person}, and its recoverable temporal signal falls as the noise

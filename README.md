@@ -2,30 +2,35 @@
 
 <!-- badges: start -->
 [![R-CMD-check](https://github.com/lauyeehow1986-hub/Flexsynth/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/lauyeehow1986-hub/Flexsynth/actions/workflows/R-CMD-check.yaml)
+[![pkgdown](https://github.com/lauyeehow1986-hub/Flexsynth/actions/workflows/pkgdown.yaml/badge.svg)](https://lauyeehow1986-hub.github.io/Flexsynth/)
 [![Lifecycle: experimental](https://img.shields.io/badge/lifecycle-experimental-orange.svg)](https://lifecycle.r-lib.org/articles/stages.html#experimental)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 <!-- badges: end -->
 
-**Flexible synthetic data for nested, longitudinal and linked multi-table data.**
+**Flexible synthetic data for nested, longitudinal and relational multi-table data.**
 
 `flexsynth` generates utility-oriented synthetic data for supported flat,
-nested, longitudinal, and tree-linked structures, working **natively in long
-format** — no pivoting nested or longitudinal data to wide. It has first-class
-support for **tree-linked multi-table** data (e.g. patients → admissions →
-procedures / labs / meds), with referential integrity preserved by construction.
+nested, longitudinal, and multi-table relational databases, working **natively
+in long format** — no pivoting nested or longitudinal data to wide. Version
+`0.3.0` adds general relational DAG schemas (**Star `N:1`**, **Fan `1:N` +
+`1:M`**, **Snowflake chains**, **Associative `M:N` bridges**, **3NF surrogate
+primary keys**, and **Coherent Diamond DAGs**) alongside **native zero-conversion
+temporal synthesis** for `Date`, `POSIXct`, `POSIXlt`, `difftime`, and `hms`.
 
 It ships **two engines behind one interface**:
 
 - **Track A — high-utility (default).** A sequential conditional-synthesis
-  engine (CART, forest, conditional-inference trees, parametric methods) that
-  models within-unit longitudinal dependence and cross-table relationships. No
-  formal privacy guarantee; ships empirical utility and disclosure-risk
-  diagnostics to inform review of a proposed release.
+  engine (CART, `ranger` random forests, conditional-inference trees, parametric
+  methods, PMM, logistic/multinomial/Poisson regression) that models within-unit
+  longitudinal dependence and cross-table relationships. No formal privacy
+  guarantee; ships empirical utility and disclosure-risk diagnostics to inform
+  review of a proposed release.
 - **Track B — differentially private (opt-in).** `synth(..., privacy =
-  dp_control(...))` implements a **person-level** (ε, δ) mechanism and emits its
-  budget-accounting record. A governed release still requires independent review
-  of the privacy unit, public-domain assumptions, contribution caps, and selected
-  mechanism.
+  dp_control(...))` and `synth_linked(..., privacy = dp_control(...))` implement
+  **person-level** (ε, δ) mechanisms with exact Laplace L1 / Gaussian zCDP
+  accounting and **fail closed** on unrecognised or unbounded non-public domains.
+  A governed release still requires independent review of the privacy unit,
+  public-domain assumptions, contribution caps, and selected mechanism.
 
 > Synthetic data is **not** anonymisation, and Track A output must never be
 > described as differentially private.
@@ -33,28 +38,36 @@ It ships **two engines behind one interface**:
 ## Features
 
 - **Supported structures, native long format.** Flat, nested / longitudinal
-  (repeated visits), and tree-linked multi-table data — declared with a compact
-  `structure` formula (`~ id / visit / test`).
+  (repeated visits), prefix-tree hierarchies (`~ id / visit / test`), and
+  general acyclic multi-table schemas declared with `rel_schema()`, `rel_fk()`,
+  `rule_sum()`, and `as_rel_schema()` (Star `N:1`, Fan `1:N`+`1:M` + sum
+  conservation, Snowflake, Associative `M:N` bridge, 3NF surrogate PKs, Diamond
+  DAGs).
+- **Native temporal & chronological synthesis.** Zero-conversion handling of
+  `Date`, `POSIXct`, `POSIXlt`, `difftime`, and `hms` (`temporal_control()`),
+  preserving timezone/units/sub-second precision, cyclical calendar conditioning,
+  cross-column offset ordering (e.g. `discharge_date >= admit_date`), and
+  fail-closed Track B differential privacy bounds.
 - **Longitudinal dependence.** Learned rows-per-unit count model, initial-state
   model, and a lag-1 Markov transition model, so within-unit autocorrelation
   across visits is preserved. Subject-invariant baseline columns are synthesised
   once per unit and broadcast.
-- **Linked multi-table.** Hierarchy inferred from keys; parent-first generation
-  with foreign keys copied from the synthetic parent (referential integrity by
-  construction), zero-inflated children-per-parent counts, and cross-table
-  predictors. `check_linkage()` verifies key uniqueness and the absence of
-  orphans.
-- **Extensible methods.** `sample`, `cart`, `forest`, `ctree`, `norm`,
-  `normrank` built in; add your own with `register_method()`.
+- **Linked & relational multi-table.** Parent-first topological generation with
+  foreign keys sampled cleanly from synthetic parents (referential integrity by
+  construction), zero-inflated children-per-parent counts, multi-parent lookups,
+  and cross-table predictors. `check_linkage()` verifies key uniqueness and the
+  absence of orphans.
+- **Extensible methods.** `sample`, `cart`, `forest` (`ranger`), `ctree`,
+  `norm`, `normrank`, `pmm`, `logreg`, `polyreg`, and `poisson` built in; add
+  your own with `register_method()`.
 - **Constraints / temporal logic.** `rule()` enforces row-wise or per-unit
-  constraints (e.g. `dbp <= sbp`, monotone length-of-stay) by unit-grain
-  rejection sampling.
-- **Pooled inference.** `pool_synth()` / `synth_glm()` implement the published
-  fully-synthetic variance rules (synthpop / Reiter) across `m` synthetic
-  datasets. They use large-sample normal intervals; calibration still depends on
-  the estimand, synthesis model, sample size, and analysis assumptions.
-  `compare_estimates()` scores real-vs-synthetic analyses by confidence-interval
-  overlap.
+  constraints (e.g. `dbp <= sbp`, monotone dates) by unit-grain rejection
+  sampling, while `rule_sum()` reconciles grouped totals across relational
+  tables.
+- **Pooled inference.** `pool_synth()` (single-table and multi-table `synth_linked_result`) /
+  `synth_glm()` implement the published fully-synthetic variance rules (synthpop
+  / Reiter) across `m` synthetic datasets. `compare_estimates()` scores
+  real-vs-synthetic analyses by confidence-interval overlap.
 - **Diagnostics.** `diagnose()` (marginal fit, correlation-matrix difference,
   categorical association via Cramer's V, propensity pMSE) and
   `disclosure_risk()` (replicated uniques, distance-to-closest-record,
@@ -164,10 +177,12 @@ supported combinations, accounting model, and limitations.
 
 ## Learn more
 
+- **Package website:** <https://lauyeehow1986-hub.github.io/Flexsynth/>
 - `vignette("getting-started")` — getting started
 - `vignette("valid-inference")` — pooled inference and attribute-disclosure (TCAP)
 - `vignette("nested-longitudinal")` — repeated-measures data
 - `vignette("linked-cardiac")` — multi-table linked synthesis
+- `vignette("star-and-fan-schemas")` — Star, Fan, Snowflake, Bridge & Diamond DAGs + native temporal synthesis
 - `vignette("differential-privacy")` — Track B
 - [`docs/roadmap.md`](https://github.com/lauyeehow1986-hub/Flexsynth/blob/main/docs/roadmap.md) — phased delivery and what's next
 

@@ -6,10 +6,10 @@
 # preserves it under differential privacy with a first-order Markov model, the
 # DP analogue of Track A's initial-state + lag-1 transition model:
 #
-#   * length histogram   L(len)         — how many rows a person contributes;
-#   * initial-state model (first rows)  — one-way (+ pairwise, for a Chow-Liu
+#   * length histogram   L(len)         -- how many rows a person contributes;
+#   * initial-state model (first rows)  -- one-way (+ pairwise, for a Chow-Liu
 #                                          tree) marginals over the t = 1 row;
-#   * transition matrices P(v_t | v_{t-1}) per time-varying variable — the joint
+#   * transition matrices P(v_t | v_{t-1}) per time-varying variable -- the joint
 #                                          of consecutive within-person values.
 #
 # Sensitivity (person level, at a public row cap `cap`): adding / removing one
@@ -332,33 +332,18 @@ synth_dp_longitudinal <- function(data, st, structure, dp, tuning, m, seed) {
       paste(st$vars, collapse = " / "), cap), call. = FALSE)
   }
 
+  # Enforce domain contract on raw columns before row subsetting can strip custom S3 classes.
+  dp_classify_columns(data, vars, dp, allow_char_setunion = FALSE)
+
   # Order so each unit's rows are contiguous and temporal, then prefix-truncate.
   rdat <- data[order_rows(data, st), , drop = FALSE]
   bounded <- dp_truncate_prefix(rdat, id, cap)
   cdata <- bounded$data
 
   # Domain contract (identical to the flat engine): rigorous modes require public
-  # factor levels for categoricals and, in "public" mode, public numeric bounds.
-  is_num  <- vapply(vars, function(v) is.numeric(cdata[[v]]), logical(1))
-  is_char <- vapply(vars, function(v) is.character(cdata[[v]]), logical(1))
-  numeric_vars <- vars[is_num]
-  if (dp$domain %in% c("dp", "public") && any(is_char)) {
-    stop(sprintf(paste0(
-      "DP synthesis with domain = \"%s\" needs a public category set for %s: ",
-      "convert the character column(s) to factors (with their full `levels`), ",
-      "or use domain = \"data\" to read levels from the data (not accounted)."),
-      dp$domain, paste(vars[is_char], collapse = ", ")), call. = FALSE)
-  }
-  has_bound <- vapply(numeric_vars,
-                      function(v) !is.null(dp$bounds[[v]]), logical(1))
-  missing_bound <- numeric_vars[!has_bound]
-  if (dp$domain == "public" && length(missing_bound)) {
-    stop(sprintf(paste0(
-      "domain = \"public\" requires `bounds` for every numeric variable; ",
-      "missing: %s. Supply public ranges, or use the default domain = \"dp\" ",
-      "to estimate them privately."),
-      paste(missing_bound, collapse = ", ")), call. = FALSE)
-  }
+  # factor levels for categoricals and, in "public" mode, public numeric/temporal bounds.
+  cls <- dp_classify_columns(cdata, vars, dp, allow_char_setunion = FALSE)
+  missing_bound <- cls$missing_bound
 
   # Declared baseline (subject-invariant) columns are modelled once in the
   # initial state and then held constant within a unit, so they contribute NO

@@ -1,15 +1,25 @@
 # Referential-integrity check for linked tables.
 
-# Verify one collection of tables against a parent / foreign-key map. Returns a
-# per-table report data.frame.
-verify_collection <- function(tabs, keys, parent, fk) {
+# Verify one collection of tables against a parent / foreign-key map (or full
+# multi-FK rel_schema). Returns a per-table report data.frame.
+verify_collection <- function(tabs, keys, parent, fk, fks = NULL) {
   parts <- lapply(names(tabs), function(t) {
     df <- tabs[[t]]
     k  <- keys[[t]]
     dup <- anyDuplicated(key_string(df, k)) > 0L
     p <- parent[[t]]
     orphan <- NA_integer_
-    if (!is.na(p)) {
+    if (!is.null(fks)) {
+      tfks <- Filter(function(e) e$child == t, fks)
+      if (length(tfks)) {
+        orphan <- 0L
+        for (e in tfks) {
+          ck <- key_string(df, e$fk)
+          pk <- key_string(tabs[[e$parent]], e$pk)
+          orphan <- orphan + as.integer(sum(!(ck %in% pk)))
+        }
+      }
+    } else if (!is.na(p)) {
       ck <- key_string(df, fk[[t]])
       pk <- key_string(tabs[[p]], fk[[t]])
       orphan <- as.integer(sum(!(ck %in% pk)))
@@ -50,26 +60,31 @@ verify_collection <- function(tabs, keys, parent, fk) {
 #' check_linkage(tabs, keys = list(patients = "id",
 #'                                 admissions = c("id", "admission_id")))
 check_linkage <- function(object, keys = NULL, verbose = TRUE) {
+  fks <- NULL
   if (inherits(object, "synth_linked_result")) {
     h <- object$hierarchy
-    keys <- h$keys; parent <- h$parent; fk <- h$fk
+    keys <- h$keys; parent <- h$parent; fk <- h$fk; fks <- h$fks
     collections <- if (object$m == 1L) list(object$syn) else object$syn
   } else if (is.list(object) &&
              length(object) &&
              all(vapply(object, is.data.frame, logical(1)))) {
-    if (is.null(keys) || !is.list(keys) || !setequal(names(keys), names(object))) {
+    if (inherits(keys, "rel_schema")) {
+      fks <- keys$fks; parent <- keys$parent; fk <- keys$fk; keys <- keys$keys
+      collections <- list(object)
+    } else if (is.null(keys) || !is.list(keys) || !setequal(names(keys), names(object))) {
       stop("supply `keys` as a named list matching the tables.", call. = FALSE)
+    } else {
+      pm <- derive_parent_map(keys)
+      parent <- pm$parent; fk <- pm$fk
+      collections <- list(object)
     }
-    pm <- derive_parent_map(keys)
-    parent <- pm$parent; fk <- pm$fk
-    collections <- list(object)
   } else {
     stop("`object` must be a synth_linked_result or a named list of data frames.",
          call. = FALSE)
   }
 
   reps <- lapply(seq_along(collections), function(i) {
-    r <- verify_collection(collections[[i]], keys, parent, fk)
+    r <- verify_collection(collections[[i]], keys, parent, fk, fks = fks)
     if (length(collections) > 1L) r <- cbind(collection = i, r)
     r
   })

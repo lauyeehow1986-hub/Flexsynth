@@ -22,3 +22,9 @@
 Overlays the real and synthetic marginal distribution of each variable
 (density for numeric, side-by-side bars for categorical) using base graphics.
 }
+\examples{
+df <- data.frame(id = 1:30, x = rnorm(30))
+res <- synth(df, ~ id, method = "sample", seed = 1)
+d <- diagnose(df, res, vars = "x")
+plot(d)
+}

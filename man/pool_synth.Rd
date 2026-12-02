@@ -14,17 +14,19 @@ pool_synth(
 )
 }
 \arguments{
-\item{object}{A \code{synth_result} from \code{\link[=synth]{synth()}} (ideally with \code{m >= 5}).}
+\item{object}{A \code{synth_result} from \code{\link[=synth]{synth()}} or \code{synth_linked_result} from
+\code{\link[=synth_linked]{synth_linked()}} (ideally with \code{m >= 5}).}
 
-\item{analysis}{A function of one synthetic \code{data.frame} returning a fitted
-model (with \code{coef()}/\code{vcov()}) or a \code{list(estimate =, variance =)}.}
+\item{analysis}{A function of one synthetic \code{data.frame} (or named list of
+tables for \code{synth_linked()}) returning a fitted model (with
+\code{coef()}/\code{vcov()}) or a \code{list(estimate =, variance =)}.}
 
 \item{rule}{Combining rule: \code{"synthpop"} (default, Raab/Nowok/Dibben 2016) or
 \code{"reiter"} (Reiter 2003 fully-synthetic; needs \code{m >= 2}).}
 
 \item{population_inference}{If \code{TRUE} (default) the standard error targets the
 population the real data was drawn from, inflating for synthesis. If \code{FALSE}
-it reports only the (size-rescaled) within-synthesis variance — the standard
+it reports only the (size-rescaled) within-synthesis variance -- the standard
 error an analyst of the original data would have seen.}
 
 \item{conf.level}{Confidence level for the intervals (default \code{0.95}).}
@@ -54,10 +56,10 @@ per-dataset estimates are then combined with the chosen \code{rule}: \code{"synt
 needs \code{m >= 2} and can be negative). Intervals are large-sample normal, as in
 synthpop.
 
-Only Track A (\code{\link[=synth]{synth()}} without \code{privacy}) results are supported: differentially
-private (Track B) inference must additionally account for the DP noise and is
-out of scope here. Pooling of a \code{\link[=synth_linked]{synth_linked()}} result is not yet supported;
-analyse a single table's synthetic frame instead.
+Only Track A (\code{\link[=synth]{synth()}} or \code{\link[=synth_linked]{synth_linked()}} without \code{privacy}) results are
+supported: differentially private (Track B) inference must additionally
+account for the DP noise and is out of scope here. For a \code{\link[=synth_linked]{synth_linked()}}
+result, \code{analysis} receives each replicate's named list of synthetic tables.
 }
 \examples{
 d <- data.frame(id = 1:400, x = rnorm(400))

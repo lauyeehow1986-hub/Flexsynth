@@ -141,19 +141,21 @@ extract_est_var <- function(fit) {
 #' needs `m >= 2` and can be negative). Intervals are large-sample normal, as in
 #' synthpop.
 #'
-#' Only Track A ([synth()] without `privacy`) results are supported: differentially
-#' private (Track B) inference must additionally account for the DP noise and is
-#' out of scope here. Pooling of a [synth_linked()] result is not yet supported;
-#' analyse a single table's synthetic frame instead.
+#' Only Track A ([synth()] or [synth_linked()] without `privacy`) results are
+#' supported: differentially private (Track B) inference must additionally
+#' account for the DP noise and is out of scope here. For a [synth_linked()]
+#' result, `analysis` receives each replicate's named list of synthetic tables.
 #'
-#' @param object A `synth_result` from [synth()] (ideally with `m >= 5`).
-#' @param analysis A function of one synthetic `data.frame` returning a fitted
-#'   model (with `coef()`/`vcov()`) or a `list(estimate =, variance =)`.
+#' @param object A `synth_result` from [synth()] or `synth_linked_result` from
+#'   [synth_linked()] (ideally with `m >= 5`).
+#' @param analysis A function of one synthetic `data.frame` (or named list of
+#'   tables for `synth_linked()`) returning a fitted model (with
+#'   `coef()`/`vcov()`) or a `list(estimate =, variance =)`.
 #' @param rule Combining rule: `"synthpop"` (default, Raab/Nowok/Dibben 2016) or
 #'   `"reiter"` (Reiter 2003 fully-synthetic; needs `m >= 2`).
 #' @param population_inference If `TRUE` (default) the standard error targets the
 #'   population the real data was drawn from, inflating for synthesis. If `FALSE`
-#'   it reports only the (size-rescaled) within-synthesis variance — the standard
+#'   it reports only the (size-rescaled) within-synthesis variance -- the standard
 #'   error an analyst of the original data would have seen.
 #' @param conf.level Confidence level for the intervals (default `0.95`).
 #' @param ... Reserved for future use.
@@ -171,17 +173,20 @@ pool_synth <- function(object, analysis,
                        rule = c("synthpop", "reiter"),
                        population_inference = TRUE,
                        conf.level = 0.95, ...) {
-  if (inherits(object, "synth_linked_result"))
-    stop(paste0("pool_synth() does not (yet) support linked results; analyse a ",
-                "single table's synthetic frame."), call. = FALSE)
-  if (!inherits(object, "synth_result"))
-    stop("`object` must be a synth_result from synth().", call. = FALSE)
-  if (!is.null(object$privacy))
+  is_linked <- inherits(object, "synth_linked_result")
+  if (!is_linked && !inherits(object, "synth_result")) {
+    stop("`object` must be a synth_result from synth() or synth_linked_result from synth_linked().",
+         call. = FALSE)
+  }
+  if (!is.null(object$privacy)) {
     stop(paste0("pool_synth() is for Track A results. Inference from a ",
                 "differentially private (Track B) release must account for the ",
                 "DP noise and is out of scope."), call. = FALSE)
-  if (!is.function(analysis))
-    stop("`analysis` must be a function of one synthetic data.frame.", call. = FALSE)
+  }
+  if (!is.function(analysis)) {
+    stop("`analysis` must be a function of one synthetic data.frame (or table list).",
+         call. = FALSE)
+  }
   rule <- match.arg(rule)
   if (!is.logical(population_inference) || length(population_inference) != 1L ||
       is.na(population_inference))
@@ -206,8 +211,20 @@ pool_synth <- function(object, analysis,
   ests <- lapply(ev, `[[`, "est")
   vars <- lapply(ev, `[[`, "var")
 
-  n <- object$n
-  k <- mean(vapply(dsets, nrow, integer(1L)))
+  if (is_linked) {
+    h <- object$hierarchy
+    roles <- h$roles %||% stats::setNames(
+      ifelse(is.na(h$parent), "entity", "fact"), h$names
+    )
+    roots <- h$order[vapply(h$order, function(t)
+      is.na(h$parent[[t]]) && !identical(roles[[t]], "lookup"), logical(1))]
+    root_t <- if (length(roots)) roots[1L] else names(object$n)[1L]
+    n <- as.numeric(object$n[[root_t]])
+    k <- mean(vapply(dsets, function(d) nrow(d[[root_t]]), integer(1L)))
+  } else {
+    n <- object$n
+    k <- mean(vapply(dsets, nrow, integer(1L)))
+  }
   est <- combine_estimates(ests, vars, n = n, k = k,
                            proper = isTRUE(object$proper), rule = rule,
                            population_inference = population_inference,
@@ -255,8 +272,8 @@ synth_glm <- function(object, formula, family = stats::gaussian(),
 #' Specific-utility comparison of an analysis on real vs synthetic data
 #'
 #' Fit the same analysis on the real data and on the synthetic data and compare
-#' the estimates. This is the *analysis-specific* utility measure — "does my
-#' regression come out the same?" — complementing the general marginal / pMSE
+#' the estimates. This is the *analysis-specific* utility measure -- "does my
+#' regression come out the same?" -- complementing the general marginal / pMSE
 #' diagnostics of [diagnose()]. For each term it reports the confidence-interval
 #' overlap (Karr et al. 2006; 1 = identical intervals, 0 = just touching,
 #' negative = disjoint) and the standardised difference of the estimates on the
@@ -267,8 +284,9 @@ synth_glm <- function(object, formula, family = stats::gaussian(),
 #' synthetic `data.frame` is analysed directly. `analysis` uses the same contract
 #' as [pool_synth()].
 #'
-#' @param real The real `data.frame`.
-#' @param syn A `synth_result` (pooled) or a synthetic `data.frame`.
+#' @param real The real `data.frame` (or named list of tables for linked data).
+#' @param syn A `synth_result` or `synth_linked_result` (pooled), or a single
+#'   synthetic `data.frame` / table list.
 #' @param analysis A function of one `data.frame` returning a fitted model
 #'   (`coef()`/`vcov()`) or a `list(estimate =, variance =)`.
 #' @param rule,population_inference Passed to [pool_synth()] when `syn` is a
@@ -289,7 +307,10 @@ compare_estimates <- function(real, syn, analysis,
                               rule = c("synthpop", "reiter"),
                               population_inference = TRUE, conf.level = 0.95,
                               ...) {
-  if (!is.data.frame(real)) stop("`real` must be a data.frame.", call. = FALSE)
+  is_linked_real <- is.list(real) && !is.data.frame(real)
+  if (!is.data.frame(real) && !is_linked_real) {
+    stop("`real` must be a data.frame or named list of data.frames.", call. = FALSE)
+  }
   if (!is.function(analysis)) stop("`analysis` must be a function.", call. = FALSE)
   rule <- match.arg(rule)
   if (!is.numeric(conf.level) || length(conf.level) != 1L || is.na(conf.level) ||
@@ -303,17 +324,18 @@ compare_estimates <- function(real, syn, analysis,
   est_o <- ev_o$est; se_o <- sqrt(ev_o$var)
 
   ## Synthetic side: pool a multi-dataset result, else a single fit.
-  if (inherits(syn, "synth_result")) {
+  if (inherits(syn, "synth_result") || inherits(syn, "synth_linked_result")) {
     pooled <- pool_synth(syn, analysis, rule = rule,
                          population_inference = population_inference,
                          conf.level = conf.level)
     est_s <- pooled$estimates$estimate; se_s <- pooled$estimates$std.error
     names(est_s) <- names(se_s) <- pooled$estimates$term
-  } else if (is.data.frame(syn)) {
+  } else if (is.data.frame(syn) || (is.list(syn) && !is.data.frame(syn))) {
     ev_s  <- extract_est_var(analysis(syn))
     est_s <- ev_s$est; se_s <- sqrt(ev_s$var)
   } else {
-    stop("`syn` must be a synth_result or a data.frame.", call. = FALSE)
+    stop("`syn` must be a synth_result, synth_linked_result, data.frame, or list of tables.",
+         call. = FALSE)
   }
 
   keep  <- intersect(terms, names(est_s))
@@ -333,7 +355,7 @@ compare_estimates <- function(real, syn, analysis,
     row.names = NULL, stringsAsFactors = FALSE
   )
   structure(list(estimates = est, conf.level = conf.level,
-                 pooled = inherits(syn, "synth_result")),
+                 pooled = inherits(syn, "synth_result") || inherits(syn, "synth_linked_result")),
             class = "flexsynth_utility")
 }
 

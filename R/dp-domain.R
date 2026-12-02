@@ -37,16 +37,115 @@ dp_contribution_bound <- function(data, id, cap) {
   list(data = data[keep, , drop = FALSE], dropped = nrow(data) - length(keep))
 }
 
+# Classify columns and enforce the Track B domain contract (fail-closed on
+# unrecognised S3 classes under rigorous domains).
+dp_classify_columns <- function(cdata, vars, dp, table = NULL,
+                                allow_char_setunion = FALSE) {
+  prefix <- if (is.null(table)) "" else sprintf("table '%s': ", table)
+
+  bad_cols <- character(0)
+  bad_cls  <- character(0)
+  for (v in vars) {
+    col <- cdata[[v]]
+    ok <- (is.numeric(col) && !is.object(col)) ||
+      is_temporal(col) ||
+      is.factor(col) ||
+      (is.logical(col) && !is.object(col)) ||
+      (is.character(col) && !is.object(col))
+    if (!ok) {
+      bad_cols <- c(bad_cols, v)
+      bad_cls  <- c(bad_cls, paste(class(col), collapse = "/"))
+    }
+  }
+  if (dp$domain %in% c("public", "dp") && length(bad_cols)) {
+    stop(sprintf(paste0(
+      "DP synthesis with domain = \"%s\" (%s)does not support column(s) %s ",
+      "of class %s. Convert to numeric, Date/POSIXct/difftime/hms, factor, or logical."),
+      dp$domain, if (nzchar(prefix)) prefix else "flat/longitudinal ",
+      paste(bad_cols, collapse = ", "),
+      paste(unique(bad_cls), collapse = ", ")), call. = FALSE)
+  }
+
+  is_num  <- vapply(vars, function(v) is.numeric(cdata[[v]]) && !is.object(cdata[[v]]), logical(1))
+  is_temp <- vapply(vars, function(v) is_temporal(cdata[[v]]), logical(1))
+  is_char <- vapply(vars, function(v) is.character(cdata[[v]]) && !is.object(cdata[[v]]), logical(1))
+
+  ordered_vars <- vars[is_num | is_temp]
+  char_vars    <- vars[is_char]
+
+  if (length(char_vars)) {
+    if (!allow_char_setunion && dp$domain %in% c("dp", "public")) {
+      stop(sprintf(paste0(
+        "DP synthesis with domain = \"%s\" (%s)needs a public category set for %s: ",
+        "convert the character column(s) to factors (with their full `levels`), ",
+        "or use domain = \"data\" (not accounted)."),
+        dp$domain, if (nzchar(prefix)) prefix else "longitudinal ",
+        paste(char_vars, collapse = ", ")), call. = FALSE)
+    }
+    if (allow_char_setunion && dp$domain == "public") {
+      stop(sprintf(paste0(
+        "DP synthesis with domain = \"public\" needs a public category set for %s: ",
+        "convert the character column(s) to factors (with their full `levels`)."),
+        paste(char_vars, collapse = ", ")), call. = FALSE)
+    }
+    if (allow_char_setunion && dp$domain == "dp" && dp$delta <= 0) {
+      stop(sprintf(paste0(
+        "DP set-union discovery of the category set for %s needs delta > 0 ",
+        "(a pure-epsilon threshold cannot hide a lone category's presence): set ",
+        "delta > 0, or convert the character column(s) to factors with public ",
+        "`levels`, or use domain = \"data\" (not accounted)."),
+        paste(char_vars, collapse = ", ")), call. = FALSE)
+    }
+  }
+
+  has_bound <- vapply(ordered_vars, function(v) !is.null(dp$bounds[[v]]), logical(1))
+  missing_bound <- ordered_vars[!has_bound]
+  if (dp$domain == "public" && length(missing_bound)) {
+    stop(sprintf(paste0(
+      "%sdomain = \"public\" requires `bounds` for every numeric (or temporal) ",
+      "variable; missing: %s. Supply public ranges, or use the default ",
+      "domain = \"dp\" to estimate them privately."),
+      prefix, paste(missing_bound, collapse = ", ")), call. = FALSE)
+  }
+
+  list(
+    ordered_vars  = ordered_vars,
+    numeric_vars  = vars[is_num],
+    temporal_vars = vars[is_temp],
+    char_vars     = char_vars,
+    missing_bound = missing_bound
+  )
+}
+
 # Build the domain object for one column. `levels` supplies a DP-discovered
 # category set for a character column (from dp_discover_categories); an "(other)"
 # catch-all cell is appended so undiscovered categories have a home.
 dp_domain_column <- function(v, nbin, bound = NULL, levels = NULL) {
-  if (is.numeric(v)) {
+  if (is_temporal(v)) {
+    spec <- temporal_spec(v)
+    num  <- temporal_to_numeric(v)
+    if (!is.null(bound)) {
+      bnum <- temporal_bound_to_numeric(bound, spec)
+      lo <- bnum[1L]; hi <- bnum[2L]; derived <- FALSE
+    } else {
+      rng <- suppressWarnings(range(num, na.rm = TRUE))
+      lo <- rng[1L]; hi <- rng[2L]; derived <- TRUE
+    }
+    if (!is.finite(lo) || !is.finite(hi) || lo == hi) {
+      lo <- if (is.finite(lo)) lo else 0
+      hi <- lo + 1
+      edges <- c(lo, hi)
+    } else {
+      edges <- seq(lo, hi, length.out = nbin + 1L)
+    }
+    list(kind = "temporal", spec = spec, lo = lo, hi = hi,
+         edges = edges, nbin = length(edges) - 1L, derived = derived)
+  } else if (is.numeric(v) && !is.object(v)) {
     is_int <- is.integer(v) || all(v == round(v), na.rm = TRUE)
     if (!is.null(bound)) {
       lo <- bound[1L]; hi <- bound[2L]; derived <- FALSE
     } else {
-      rng <- range(v, na.rm = TRUE)
+      rng <- suppressWarnings(range(v, na.rm = TRUE))
       lo <- rng[1L]; hi <- rng[2L]; derived <- TRUE
     }
     if (!is.finite(lo) || !is.finite(hi) || lo == hi) {
@@ -86,6 +185,7 @@ dp_domain_column <- function(v, nbin, bound = NULL, levels = NULL) {
 # than the exact extreme keeps a lone outlier from dominating the choice; values
 # beyond the returned edge are clamped into the end bin by dp_encode().
 dp_exp_quantile <- function(x, prob, eps_q, cap) {
+  if (is_temporal(x)) x <- temporal_to_numeric(x)
   x <- x[is.finite(x)]
   n <- length(x)
   if (n == 0L) return(NA_real_)
@@ -163,8 +263,8 @@ dp_build_domain <- function(data, vars, dp, est_bounds = NULL, est_levels = NULL
 
 # Encode a column's values to integer cell indices in 1..nbin (clamped).
 dp_encode <- function(col_dom, v) {
-  if (col_dom$kind == "numeric") {
-    x <- as.numeric(v)
+  if (col_dom$kind %in% c("numeric", "temporal")) {
+    x <- if (col_dom$kind == "temporal") temporal_to_numeric(v) else as.numeric(v)
     x[is.na(x)] <- col_dom$lo
     x <- pmin(pmax(x, col_dom$lo), col_dom$hi)
     code <- findInterval(x, col_dom$edges, rightmost.closed = TRUE,
@@ -186,7 +286,14 @@ dp_encode <- function(col_dom, v) {
 # uniformly within the bin (rounded for integer columns).
 dp_decode <- function(col_dom, codes) {
   n <- length(codes)
-  if (col_dom$kind == "numeric") {
+  if (col_dom$kind == "temporal") {
+    lo <- col_dom$edges[codes]
+    hi <- col_dom$edges[codes + 1L]
+    val <- stats::runif(n, lo, hi)
+    val <- snap_to_quantum(val, col_dom$spec$quantum)
+    val <- pmin(pmax(val, col_dom$lo), col_dom$hi)
+    temporal_from_numeric(val, col_dom$spec, snap = FALSE)
+  } else if (col_dom$kind == "numeric") {
     lo <- col_dom$edges[codes]
     hi <- col_dom$edges[codes + 1L]
     val <- stats::runif(n, lo, hi)

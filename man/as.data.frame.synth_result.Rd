@@ -17,3 +17,8 @@ The synthetic \code{data.frame} (for \code{m == 1}).
 \description{
 Extract the synthetic data frame from a synth_result
 }
+\examples{
+df <- data.frame(id = 1:20, x = rnorm(20))
+res <- synth(df, ~ id, method = "sample", seed = 1)
+head(as.data.frame(res))
+}

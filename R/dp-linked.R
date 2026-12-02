@@ -84,9 +84,14 @@ dp_branch_cap <- function(dp, table) {
 # Per-table local branching caps and per-entity path caps (product root -> T).
 dp_linked_caps <- function(hierarchy, dp) {
   tn <- hierarchy$names
+  roles <- hierarchy$roles %||% stats::setNames(
+    ifelse(is.na(hierarchy$parent), "entity", "fact"), tn
+  )
   local <- stats::setNames(rep(NA_integer_, length(tn)), tn)
   for (t in tn) {
-    if (is.na(hierarchy$parent[[t]])) {
+    if (identical(roles[[t]], "lookup")) {
+      local[[t]] <- 0L
+    } else if (is.na(hierarchy$parent[[t]])) {
       local[[t]] <- 1L                       # one root row per entity
     } else {
       cap <- dp_branch_cap(dp, t)
@@ -102,39 +107,53 @@ dp_linked_caps <- function(hierarchy, dp) {
   }
   path <- stats::setNames(rep(NA_integer_, length(tn)), tn)
   for (t in hierarchy$order) {
-    p <- hierarchy$parent[[t]]
-    path[[t]] <- if (is.na(p)) local[[t]] else path[[p]] * local[[t]]
+    if (identical(roles[[t]], "lookup")) {
+      path[[t]] <- 0L
+    } else {
+      p <- hierarchy$parent[[t]]
+      path[[t]] <- if (is.na(p)) local[[t]] else path[[p]] * local[[t]]
+    }
   }
   list(local = local, path = path)
 }
 
-# The modelled variables of a table: everything except its key columns and any
-# structural (nesting) index. Keys are copied / regenerated, not modelled.
+# The modelled variables of a table: everything except its key columns, driver
+# FK, diamond FKs, and structural (nesting) index. Secondary lookup FKs stay
+# modellable as public-level factors so cross-dimension correlations survive.
 dp_table_vars <- function(hierarchy, t, tables) {
-  structural <- union(hierarchy$keys[[t]], hierarchy$structure[[t]]$nested)
+  roles <- hierarchy$roles %||% stats::setNames(
+    ifelse(is.na(hierarchy$parent), "entity", "fact"), hierarchy$names
+  )
+  if (identical(roles[[t]], "lookup")) return(character(0))
+  dia_fks <- if (!is.null(hierarchy$diamond_fks)) {
+    unlist(lapply(hierarchy$diamond_fks[[t]], `[[`, "fk"))
+  } else character(0)
+  drv_fk <- if (!is.na(hierarchy$parent[[t]])) hierarchy$fk[[t]] else character(0)
+  structural <- unique(c(hierarchy$keys[[t]], hierarchy$structure[[t]]$nested,
+                         drv_fk, dia_fks))
   setdiff(names(tables[[t]]), structural)
 }
 
 # Hierarchical, top-down contribution bounding. For each child table (parents
 # first) drop rows orphaned by an already-capped parent, then keep at most
-# `cap_t` children per surviving parent unit. Over-cap units are trimmed at
-# random, except for longitudinal tables (`longi[[t]]` TRUE) where the
-# temporally-first `cap_t` rows (by the own key index) are kept as a contiguous
-# prefix so consecutive-pair transitions are not corrupted. Guarantees each entity
-# owns <= path_cap[T] rows of T and <= path_cap[parent] units of parent(T).
-# Returns the capped tables and per-table dropped counts.
+# `cap_t` children per surviving parent unit.
 dp_cap_hierarchy <- function(tables, hierarchy, caps, longi = NULL) {
+  roles <- hierarchy$roles %||% stats::setNames(
+    ifelse(is.na(hierarchy$parent), "entity", "fact"), hierarchy$names
+  )
   capped  <- tables
   dropped <- stats::setNames(integer(length(hierarchy$names)), hierarchy$names)
   for (t in hierarchy$order) {
+    if (identical(roles[[t]], "lookup")) next
     p <- hierarchy$parent[[t]]
     if (is.na(p)) next                       # root: key unique -> 1 row / entity
     fk    <- hierarchy$fk[[t]]
+    ppk   <- if (!is.null(hierarchy$parent_pk)) hierarchy$parent_pk[[t]] else fk
     cap_t <- caps$local[[t]]
     is_long <- isTRUE(longi[[t]])
     own <- hierarchy$own[[t]]
     ck <- key_string(capped[[t]], fk)
-    pk <- key_string(capped[[p]], fk)        # surviving parent units
+    pk <- key_string(capped[[p]], ppk)       # surviving parent units
     idx <- which(ck %in% pk)                 # drop orphans from earlier capping
     groups <- split(idx, ck[idx])
     keep <- unlist(lapply(groups, function(rows) {
@@ -162,24 +181,9 @@ dp_n_var_marg <- function(nvars, dp) {
 # Enforce the per-table domain contract (identical to the flat engine, but
 # reported with the table name) before any budget is spent.
 dp_linked_domain_check <- function(cdata, vars, dp, table) {
-  is_char <- vapply(vars, function(v) is.character(cdata[[v]]), logical(1))
-  if (dp$domain %in% c("dp", "public") && any(is_char)) {
-    stop(sprintf(paste0(
-      "linked DP: table '%s' has character column(s) %s but domain = \"%s\" ",
-      "needs a public category set. Convert them to factors (with full ",
-      "`levels`), or use domain = \"data\" (not accounted)."),
-      table, paste(vars[is_char], collapse = ", "), dp$domain), call. = FALSE)
-  }
-  numeric_vars <- vars[vapply(vars, function(v) is.numeric(cdata[[v]]), logical(1))]
-  has_bound <- vapply(numeric_vars, function(v) !is.null(dp$bounds[[v]]), logical(1))
-  missing_bound <- numeric_vars[!has_bound]
-  if (dp$domain == "public" && length(missing_bound)) {
-    stop(sprintf(paste0(
-      "linked DP: domain = \"public\" needs `bounds` for every numeric variable; ",
-      "table '%s' is missing %s. Supply public ranges or use domain = \"dp\"."),
-      table, paste(missing_bound, collapse = ", ")), call. = FALSE)
-  }
-  missing_bound
+  cls <- dp_classify_columns(cdata, vars, dp, table = table,
+                             allow_char_setunion = FALSE)
+  cls$missing_bound
 }
 
 # Draw a children-per-parent count vector (each in 0..cap) for `n_units` parents
@@ -219,24 +223,47 @@ synth_linked_dp <- function(tables, hierarchy, dp, tuning, m, seed) {
          call. = FALSE)
   }
   order  <- hierarchy$order
-  roots  <- order[vapply(order, function(t) is.na(hierarchy$parent[[t]]), logical(1))]
+  roles  <- hierarchy$roles %||% stats::setNames(
+    ifelse(is.na(hierarchy$parent), "entity", "fact"), hierarchy$names
+  )
+  pk_style <- hierarchy$pk_style %||% stats::setNames(
+    ifelse(is.na(hierarchy$parent), "root", "prefix"), hierarchy$names
+  )
+  parent_pk_map <- hierarchy$parent_pk %||% hierarchy$fk
+  sec_fks_map   <- hierarchy$secondary_fks %||% stats::setNames(vector("list", length(order)), order)
+  dia_fks_map   <- hierarchy$diamond_fks %||% stats::setNames(vector("list", length(order)), order)
+
+  roots  <- order[vapply(order, function(t)
+    is.na(hierarchy$parent[[t]]) && !identical(roles[[t]], "lookup"), logical(1))]
   if (!length(roots)) {
     stop("linked DP: no root table found in the hierarchy.", call. = FALSE)
+  }
+  if (!is.null(hierarchy$privacy_root) && length(setdiff(roots, hierarchy$privacy_root))) {
+    stop(paste0("linked DP: secondary non-lookup entity root(s) (",
+                paste(setdiff(roots, hierarchy$privacy_root), collapse = ", "),
+                ") must have role = \"lookup\" under root-entity DP."),
+         call. = FALSE)
+  }
+  for (t in order) {
+    for (se in sec_fks_map[[t]]) {
+      if (!identical(roles[[se$parent]], "lookup")) {
+        stop(sprintf(paste0(
+          "linked DP: secondary parent '%s' for table '%s' must have ",
+          "role = \"lookup\" under root-entity DP (or be a diamond FK)."),
+          se$parent, t), call. = FALSE)
+      }
+    }
   }
 
   caps <- dp_linked_caps(hierarchy, dp)
 
-  # Which child tables are modelled as within-unit DP Markov trajectories (opt-in
-  # via dp_control(longitudinal = ...)). Resolved before capping so those tables
-  # are prefix-truncated in temporal order, not subsampled at random.
+  # Which child tables are modelled as within-unit DP Markov trajectories.
   use_long <- dp_resolve_longitudinal(dp, hierarchy, caps, tables)
 
   # Structural guard: a table may only nest along its key path plus (for a
-  # longitudinal table) its own temporal index. A nesting index that is neither
-  # part of the key nor the own index means a deeper within-table structure that
-  # is not modelled under linked DP - the own-key-index Markov model covers the
-  # common repeated-measures case.
+  # longitudinal table) its own temporal index.
   for (t in order) {
+    if (identical(roles[[t]], "lookup")) next
     extra <- setdiff(hierarchy$structure[[t]]$nested, hierarchy$keys[[t]])
     if (length(extra)) {
       stop(sprintf(paste0(
@@ -249,15 +276,45 @@ synth_linked_dp <- function(tables, hierarchy, dp, tuning, m, seed) {
     }
   }
 
+  # Coerce secondary lookup FKs to public-level factors before domain checks
+  # so they behave as public categoricals without requiring manual conversion.
+  tables_prepped <- tables
+  sec_lk_restore <- stats::setNames(vector("list", length(order)), order)
+  for (t in order) {
+    if (identical(roles[[t]], "lookup")) next
+    rlist <- list()
+    for (se in sec_fks_map[[t]]) {
+      if (length(se$fk) == 1L && identical(roles[[se$parent]], "lookup")) {
+        fkc <- se$fk
+        lv  <- as.character(tables[[se$parent]][[se$pk]])
+        rlist[[fkc]] <- tables[[t]][[fkc]]
+        tables_prepped[[t]][[fkc]] <- factor(as.character(tables[[t]][[fkc]]), levels = lv)
+      }
+    }
+    sec_lk_restore[[t]] <- rlist
+  }
+
+  # Enforce domain contract on raw tables before row subsetting strips S3 classes.
+  for (t in order) {
+    if (identical(roles[[t]], "lookup")) next
+    vt0 <- dp_table_vars(hierarchy, t, tables_prepped)
+    dp_linked_domain_check(tables_prepped[[t]], vt0, dp, t)
+  }
+
   # Cap the whole hierarchy top-down, then work on the capped tables.
-  capped_res <- dp_cap_hierarchy(tables, hierarchy, caps, longi = use_long)
+  capped_res <- dp_cap_hierarchy(tables_prepped, hierarchy, caps, longi = use_long)
   cdata <- capped_res$tables
   dropped <- capped_res$dropped
 
-  # Per-table variable sets + domain contract; collect DP-estimated numeric vars.
+  # Per-table variable sets + domain contract; collect DP-estimated numeric/temporal vars.
   vars      <- stats::setNames(vector("list", length(order)), order)
   est_vars  <- stats::setNames(vector("list", length(order)), order)
   for (t in order) {
+    if (identical(roles[[t]], "lookup")) {
+      vars[[t]] <- character(0)
+      est_vars[[t]] <- character(0)
+      next
+    }
     vt <- dp_table_vars(hierarchy, t, cdata)
     if (is.na(hierarchy$parent[[t]]) && !length(vt)) {
       stop(sprintf(paste0(
@@ -373,6 +430,7 @@ synth_linked_dp <- function(tables, hierarchy, dp, tuning, m, seed) {
   sum_sq   <- 0
   n_hist   <- 0L
   for (t in order) {
+    if (identical(roles[[t]], "lookup")) next
     vr <- var_release(t)
     total_l1 <- total_l1 + vr$l1
     sum_sq   <- sum_sq   + vr$sq
@@ -416,6 +474,11 @@ synth_linked_dp <- function(tables, hierarchy, dp, tuning, m, seed) {
   # available before its children, which cross-table conditioning needs.
   fit <- stats::setNames(vector("list", length(order)), order)
   for (t in order) {
+    if (identical(roles[[t]], "lookup")) {
+      fit[[t]] <- list(vars = character(0), dom = list(), var_model = NULL,
+                       cross_model = NULL, long_model = NULL, count_prob = NULL)
+      next
+    }
     vt  <- vars[[t]]
     dom <- if (length(vt)) dp_build_domain(cdata[[t]], vt, dp, est_bounds[[t]]) else list()
     nbins <- if (length(vt)) vapply(vt, function(v) dom[[v]]$nbin, integer(1)) else integer(0)
@@ -461,8 +524,9 @@ synth_linked_dp <- function(tables, hierarchy, dp, tuning, m, seed) {
     if (!is.na(hierarchy$parent[[t]])) {
       p     <- hierarchy$parent[[t]]
       fk    <- hierarchy$fk[[t]]
+      ppk   <- parent_pk_map[[t]]
       cap_t <- caps$local[[t]]
-      pk <- key_string(cdata[[p]], fk)
+      pk <- key_string(cdata[[p]], ppk)
       ck <- key_string(cdata[[t]], fk)
       cnt <- as.integer(table(factor(ck, levels = pk)))   # 0-inflated, aligned
       cnt <- pmin(cnt, cap_t)
@@ -484,6 +548,10 @@ synth_linked_dp <- function(tables, hierarchy, dp, tuning, m, seed) {
     # kept so a cross-table child can condition on its synthetic parent's codes.
     codes <- stats::setNames(vector("list", length(order)), order)
     for (t in order) {
+      if (identical(roles[[t]], "lookup")) {
+        syn[[t]] <- tables[[t]]
+        next
+      }
       p  <- hierarchy$parent[[t]]
       f  <- fit[[t]]
       if (is.na(p)) {
@@ -496,6 +564,7 @@ synth_linked_dp <- function(tables, hierarchy, dp, tuning, m, seed) {
         syn[[t]] <- frame[names(tables[[t]])]
       } else {
         fk      <- hierarchy$fk[[t]]
+        ppk     <- parent_pk_map[[t]]
         own_col <- hierarchy$own[[t]]
         parent_syn <- syn[[p]]
         counts <- dp_draw_counts(f$count_prob, nrow(parent_syn))
@@ -510,8 +579,19 @@ synth_linked_dp <- function(tables, hierarchy, dp, tuning, m, seed) {
         }
         rep_rows <- rep(which(keep), counts[keep])
         ppos <- sequence(counts[keep])          # 1..count within each unit
-        skel <- parent_syn[rep_rows, fk, drop = FALSE]
-        skel[[own_col]] <- dp_index_as_position(tables[[t]][[own_col]], ppos)
+        skel <- stats::setNames(parent_syn[rep_rows, ppk, drop = FALSE], fk)
+        if (identical(pk_style[[t]], "prefix") && !is.na(own_col)) {
+          skel[[own_col]] <- dp_index_as_position(tables[[t]][[own_col]], ppos)
+        } else if (identical(pk_style[[t]], "surrogate") && !is.na(own_col)) {
+          skel[[own_col]] <- seq_len(length(rep_rows))
+        }
+        for (de in dia_fks_map[[t]]) {
+          via_p <- syn[[de$via_parent]]
+          m_idx <- match(key_string(skel, de$via_fk), key_string(via_p, de$via_parent_pk))
+          for (j in seq_along(de$fk)) {
+            skel[[de$fk[j]]] <- via_p[[de$via_target_fk[j]]][m_idx]
+          }
+        }
         if (length(f$vars)) {
           if (!is.null(f$long_model)) {
             lm <- f$long_model
@@ -560,7 +640,13 @@ synth_linked_dp <- function(tables, hierarchy, dp, tuning, m, seed) {
             first_idx <- match(g, g)               # first-row index of each unit
             for (v in f$vars[lm$held]) vframe[[v]] <- vframe[[v]][first_idx]
           }
-          for (v in f$vars) skel[[v]] <- vframe[[v]]
+          for (v in f$vars) {
+            val <- vframe[[v]]
+            if (!is.null(sec_lk_restore[[t]][[v]])) {
+              val <- coerce_key_type(as.character(val), sec_lk_restore[[t]][[v]])
+            }
+            skel[[v]] <- val
+          }
         } else {
           codes[[t]] <- matrix(NA_integer_, length(rep_rows), 0L)
         }
@@ -575,7 +661,8 @@ synth_linked_dp <- function(tables, hierarchy, dp, tuning, m, seed) {
   syn <- if (m == 1L) syns[[1L]] else syns
 
   # ---- Accounting ---------------------------------------------------------
-  tinfo <- lapply(order, function(t) {
+  modelled_order <- order[vapply(order, function(t) !identical(roles[[t]], "lookup"), logical(1))]
+  tinfo <- lapply(modelled_order, function(t) {
     p  <- hierarchy$parent[[t]]
     lm <- fit[[t]]$long_model
     list(name = t,
@@ -596,7 +683,7 @@ synth_linked_dp <- function(tables, hierarchy, dp, tuning, m, seed) {
          count_sensitivity = if (is.na(p)) NA_integer_ else caps$path[[p]],
          rows_dropped = dropped[[t]])
   })
-  linked <- list(tables = tinfo, n_tables = length(order))
+  linked <- list(tables = tinfo, n_tables = length(modelled_order))
   acct <- new_dp_accounting(
     dp, calib, cap = caps$local, n_marginals = n_hist,
     variables = unlist(lapply(order, function(t)

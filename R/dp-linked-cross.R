@@ -78,9 +78,10 @@ dp_mst_seeded <- function(W, seeded) {
 # vectors. Orphans (no matching parent, should not occur after capping) map to the
 # first cell.
 dp_parent_ctx_codes <- function(cdata, hierarchy, t, p, parent_dom, parent_vars) {
-  fk <- hierarchy$fk[[t]]
-  pk <- key_string(cdata[[p]], fk)
-  ck <- key_string(cdata[[t]], fk)
+  fk  <- hierarchy$fk[[t]]
+  ppk <- if (!is.null(hierarchy$parent_pk)) hierarchy$parent_pk[[t]] else fk
+  pk  <- key_string(cdata[[p]], ppk)
+  ck  <- key_string(cdata[[t]], fk)
   mi <- match(ck, pk)                                  # parent row per child row
   stats::setNames(lapply(parent_vars, function(u) {
     pc <- dp_encode(parent_dom[[u]], cdata[[p]][[u]])  # code per parent row

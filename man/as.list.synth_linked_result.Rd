@@ -17,3 +17,11 @@ A named list of synthetic \code{data.frame}s (for \code{m == 1}).
 \description{
 Extract the synthetic tables from a synth_linked_result
 }
+\examples{
+p <- data.frame(id = 1:10, age = 41:50)
+a <- data.frame(id = 1:10, admission_id = 1L, los = 1:10)
+res <- synth_linked(list(p = p, a = a), list(p = ~ id, a = ~ id / admission_id),
+                    list(p = "id", a = c("id", "admission_id")),
+                    method = "sample", seed = 1)
+names(as.list(res))
+}

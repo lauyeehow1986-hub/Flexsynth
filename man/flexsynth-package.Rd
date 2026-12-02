@@ -32,7 +32,7 @@ Useful links:
 
 }
 \author{
-\strong{Maintainer}: Yee How Lau \email{lauyeehow1986@gmail.com}
+\strong{Maintainer}: Yee How Lau \email{lauyeehow1986@gmail.com} [copyright holder]
 
 }
 \keyword{internal}

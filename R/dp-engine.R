@@ -73,7 +73,7 @@ dp_max_spanning_tree <- function(W) {
 # for a tree, its conditional edges). `calib_struct` is optional: when supplied
 # (budget-efficient structure learning) the Chow-Liu tree is *selected* from a
 # separate, cheaper pass of all pairwise joints measured under `calib_struct`,
-# and then only the chosen tree's edges are re-measured under `calib` — so the
+# and then only the chosen tree's edges are re-measured under `calib` -- so the
 # bulk of the budget lands on the parameters that survive into the model instead
 # of on all C(d, 2) pairs. When `calib_struct` is NULL (the default) the pairwise
 # joints are measured once under `calib` and reused for both structure and
@@ -134,7 +134,7 @@ dp_fit_model <- function(codes, nbins, dp, calib, calib_struct = NULL) {
 
   # Root marginal = the one-way of node 1 (the Prim root). `pairwise_mi` is the
   # full (noisy) mutual-information matrix over the modelled variables; it is
-  # post-processing of already-measured marginals, so it is free to reuse — the DP
+  # post-processing of already-measured marginals, so it is free to reuse -- the DP
   # longitudinal engine consults it to pick cross-variable transition parents.
   dimnames(W) <- list(vars, vars)
   list(kind = "tree", vars = vars, nbins = nbins, edges = edges,
@@ -214,8 +214,12 @@ dp_sample_codes <- function(model, n) {
 # Decode a code matrix into a typed data.frame in the domain's variable order.
 dp_decode_frame <- function(codes, dom) {
   vars <- colnames(codes)
-  cols <- lapply(vars, function(v) dp_decode(dom[[v]], codes[, v]))
-  as.data.frame(stats::setNames(cols, vars), stringsAsFactors = FALSE)
+  out <- data.frame(.row_tmp = seq_len(nrow(codes)))
+  for (v in vars) {
+    out[[v]] <- dp_decode(dom[[v]], codes[, v])
+  }
+  out$.row_tmp <- NULL
+  out
 }
 
 # Top-level DP synthesiser. `st` is the parsed structure; the unit id becomes a
@@ -255,44 +259,18 @@ synth_dp <- function(data, st, structure, dp, tuning, m, seed) {
     stop("DP synthesis needs at least one non-identifier column.", call. = FALSE)
   }
 
+  # Enforce domain contract on raw columns before row subsetting can strip custom S3 classes.
+  dp_classify_columns(data, vars, dp, allow_char_setunion = TRUE)
+
   cap <- dp_scalar_cap(dp)
   if (dp$unit == "row") cap <- 1L
   bounded <- dp_contribution_bound(data, id, cap)
   cdata <- bounded$data
 
   # Classify columns and enforce the domain contract before spending budget.
-  is_num  <- vapply(vars, function(v) is.numeric(cdata[[v]]), logical(1))
-  is_char <- vapply(vars, function(v) is.character(cdata[[v]]), logical(1))
-  numeric_vars <- vars[is_num]
-  char_vars <- vars[is_char]
-  # Character columns: under domain = "public" we still require public factor
-  # levels; under domain = "dp" the category set is discovered privately by DP
-  # set-union (below), which needs delta > 0 -- a threshold cannot hide a lone
-  # category's presence at delta = 0, so pure-eps still refuses.
-  if (dp$domain == "public" && length(char_vars)) {
-    stop(sprintf(paste0(
-      "DP synthesis with domain = \"public\" needs a public category set for %s: ",
-      "convert the character column(s) to factors (with their full `levels`)."),
-      paste(char_vars, collapse = ", ")), call. = FALSE)
-  }
-  if (dp$domain == "dp" && length(char_vars) && dp$delta <= 0) {
-    stop(sprintf(paste0(
-      "DP set-union discovery of the category set for %s needs delta > 0 ",
-      "(a pure-epsilon threshold cannot hide a lone category's presence): set ",
-      "delta > 0, or convert the character column(s) to factors with public ",
-      "`levels`, or use domain = \"data\" (not accounted)."),
-      paste(char_vars, collapse = ", ")), call. = FALSE)
-  }
-  has_bound <- vapply(numeric_vars,
-                      function(v) !is.null(dp$bounds[[v]]), logical(1))
-  missing_bound <- numeric_vars[!has_bound]
-  if (dp$domain == "public" && length(missing_bound)) {
-    stop(sprintf(paste0(
-      "domain = \"public\" requires `bounds` for every numeric variable; ",
-      "missing: %s. Supply public ranges, or use the default domain = \"dp\" ",
-      "to estimate them privately."),
-      paste(missing_bound, collapse = ", ")), call. = FALSE)
-  }
+  cls <- dp_classify_columns(cdata, vars, dp, allow_char_setunion = TRUE)
+  char_vars     <- cls$char_vars
+  missing_bound <- cls$missing_bound
 
   d <- length(vars)
   # AIM-style adaptive selection: measure d one-ways, then greedily select
