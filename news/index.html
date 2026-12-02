@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">flexsynth</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.3.3</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.3.4</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -44,9 +44,18 @@
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Changelog</h1>
-      <small>Source: <a href="https://github.com/lauyeehow1986-hub/Flexsynth/blob/v0.3.3/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
+      <small>Source: <a href="https://github.com/lauyeehow1986-hub/Flexsynth/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.3.4" id="flexsynth-034">flexsynth 0.3.4<a class="anchor" aria-label="anchor" href="#flexsynth-034"></a></h2>
+<div class="section level3">
+<h3 id="bug-fixes--improvements-0-3-4">Bug fixes &amp; improvements<a class="anchor" aria-label="anchor" href="#bug-fixes--improvements-0-3-4"></a></h3>
+<ul><li>Fixed <code>subscript out of bounds</code> crashes across all Track B DP engines (<code>dp_fit_model()</code>, adaptive/annealed, AIM, PGM reconciliation, GreedyBayes, longitudinal transitions/tensors, and cross-table linked fitters) whenever a child or constant/DP-set-union-collapsed column had a single bin (<code>nbin == 1L</code>): replaced <code>t(apply(..., 1L, dp_normalise))</code> dimension-dropping matrix transposes with a dimension-safe <code>dp_row_normalise()</code> helper.</li>
+<li>Extended DP set-union character category discovery (<code>domain = "dp"</code>, <code>delta &gt; 0</code>) to longitudinal DP (<code>synth(..., structure = ~ id / visit, privacy = dp_control(...))</code>) with exact <code>(epsilon, delta)</code> composition accounting over shared <code>domain_frac</code>, matching flat DP while keeping fail-closed guards for <code>domain = "public"</code> and <code>delta = 0</code>.</li>
+<li>Fixed minor missing-space typography in <code>dp_classify_columns()</code> category/type error messages.</li>
+</ul></div>
+</div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.3.3" id="flexsynth-033">flexsynth 0.3.3<a class="anchor" aria-label="anchor" href="#flexsynth-033"></a></h2>
 <div class="section level3">
