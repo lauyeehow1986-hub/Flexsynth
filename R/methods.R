@@ -224,7 +224,13 @@ forest_fit <- function(y, x, control) {
       bi   <- sample.int(length(y), length(y), replace = TRUE)
       yy   <- y[bi]; x_tr <- x_tr[bi, , drop = FALSE]
     }
-    resp <- if (is.character(yy) || is.logical(yy)) factor(yy) else yy
+    resp <- if (is.character(yy) || is.logical(yy)) {
+      factor(yy)
+    } else if (is.factor(yy)) {
+      droplevels(yy)
+    } else {
+      yy
+    }
     df   <- data.frame(.y = resp, x_tr, check.names = FALSE)
     if (all(stats::complete.cases(df))) {
       ntree <- if (!is.null(fp$ntree)) max(1L, as.integer(fp$ntree)) else 25L

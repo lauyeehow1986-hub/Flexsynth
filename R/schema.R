@@ -236,7 +236,8 @@ rel_schema <- function(tables,
 
     c_edges <- out_fks[[e$child]]
     candidates <- if (!is.null(e$coherent_via)) {
-      Filter(function(x) x$parent == e$coherent_via, c_edges)
+      Filter(function(x) identical(x$parent, e$coherent_via) ||
+               identical(x$fk, e$coherent_via), c_edges)
     } else {
       Filter(function(x) x$parent != e$parent, c_edges)
     }
@@ -261,6 +262,13 @@ rel_schema <- function(tables,
         e$via_target_fk <- ba$fk
         break
       }
+    }
+    if (!is.null(e$coherent_via) && !isTRUE(e$diamond)) {
+      stop(sprintf(paste0(
+        "rel_fk(): coherent_via = '%s' for %s(%s) -> %s(%s) did not match ",
+        "an empirically consistent transitive path."),
+        e$coherent_via, e$child, paste(e$fk, collapse = ","),
+        e$parent, paste(e$pk, collapse = ",")), call. = FALSE)
     }
     all_fks[[idx]] <- e
   }

@@ -222,6 +222,7 @@ synth_linked_dp <- function(tables, hierarchy, dp, tuning, m, seed) {
                 "of a linked release is the root entity. Use unit = \"person\"."),
          call. = FALSE)
   }
+  hierarchy_orig <- hierarchy
   order  <- hierarchy$order
   roles  <- hierarchy$roles %||% stats::setNames(
     ifelse(is.na(hierarchy$parent), "entity", "fact"), hierarchy$names
@@ -232,6 +233,25 @@ synth_linked_dp <- function(tables, hierarchy, dp, tuning, m, seed) {
   parent_pk_map <- hierarchy$parent_pk %||% hierarchy$fk
   sec_fks_map   <- hierarchy$secondary_fks %||% stats::setNames(vector("list", length(order)), order)
   dia_fks_map   <- hierarchy$diamond_fks %||% stats::setNames(vector("list", length(order)), order)
+
+  # When an entity table's only direct parent is a 0-sensitivity lookup dimension
+  # (e.g. dim_patient -> dim_center), promote it to a DP root and handle its
+  # lookup FK cleanly via secondary_fks public factor encoding.
+  for (t in order) {
+    p <- hierarchy$parent[[t]]
+    if (!identical(roles[[t]], "lookup") && !is.na(p) && identical(roles[[p]], "lookup")) {
+      lk_edge <- list(
+        child = t, fk = hierarchy$fk[[t]], parent = p, pk = parent_pk_map[[t]],
+        driver = FALSE, coherent_via = NULL, diamond = FALSE
+      )
+      sec_fks_map[[t]] <- c(list(lk_edge), sec_fks_map[[t]])
+      hierarchy$parent[[t]] <- NA_character_
+      hierarchy$fk[[t]] <- NULL
+      parent_pk_map[[t]] <- NULL
+      pk_style[[t]] <- "root"
+    }
+  }
+  hierarchy$secondary_fks <- sec_fks_map
 
   roots  <- order[vapply(order, function(t)
     is.na(hierarchy$parent[[t]]) && !identical(roles[[t]], "lookup"), logical(1))]
@@ -560,6 +580,9 @@ synth_linked_dp <- function(tables, hierarchy, dp, tuning, m, seed) {
         cmat <- dp_sample_codes(f$var_model, n_root)
         codes[[t]] <- cmat
         frame <- dp_decode_frame(cmat, f$dom)
+        for (v in names(sec_lk_restore[[t]])) {
+          frame[[v]] <- coerce_key_type(as.character(frame[[v]]), sec_lk_restore[[t]][[v]])
+        }
         frame[[hierarchy$keys[[t]][1L]]] <- seq_len(n_root)
         syn[[t]] <- frame[names(tables[[t]])]
       } else {
@@ -693,7 +716,7 @@ synth_linked_dp <- function(tables, hierarchy, dp, tuning, m, seed) {
 
   new_synth_linked_result(
     syn = syn, m = as.integer(m),
-    n = vapply(tables, nrow, integer(1)), hierarchy = hierarchy,
+    n = vapply(tables, nrow, integer(1)), hierarchy = hierarchy_orig,
     method = stats::setNames(rep(paste0("dp-", dp$mechanism), length(order)), order),
     privacy = acct, seed = seed, call = NULL
   )
