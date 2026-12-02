@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">flexsynth</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.3.4</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.3.5</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -44,9 +44,17 @@
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Changelog</h1>
-      <small>Source: <a href="https://github.com/lauyeehow1986-hub/Flexsynth/blob/v0.3.4/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
+      <small>Source: <a href="https://github.com/lauyeehow1986-hub/Flexsynth/blob/v0.3.5/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.3.5" id="flexsynth-035">flexsynth 0.3.5<a class="anchor" aria-label="anchor" href="#flexsynth-035"></a></h2>
+<div class="section level3">
+<h3 id="bug-fixes-0-3-5">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-0-3-5"></a></h3>
+<ul><li>Pruned 1-level / constant factor predictors (such as upstream missingness <code>.na_*</code> indicators on observed target rows or constant factors) via <code>prune_linear_predictors()</code> before <code><a href="https://rdrr.io/r/stats/glm.html" class="external-link">stats::glm()</a></code> / <code><a href="https://rdrr.io/r/stats/model.matrix.html" class="external-link">stats::model.matrix()</a></code> across <code>norm</code>, <code>normrank</code>, <code>pmm</code>, <code>logreg</code>, <code>polyreg</code>, and <code>poisson</code> (including clean intercept-only/marginal fallback and unseen-level pruning for GLMs), eliminating <code>contrasts can be applied only to factors with 2 or more levels</code> errors under mixed/parametric synthesis.</li>
+<li>Added <code>drop = TRUE</code> when grouping by unit/foreign-key identifiers in <code>synth_skeleton()</code>, <code>synthesise_once_conditional()</code>, <code>apply_constraints()</code>, <code>dp_contribution_bound()</code>, <code>reconcile_sum_rules()</code>, and <code>detect_monotone_temporal_cols()</code> so <code>factor</code> identifiers carrying unused levels never create phantom empty blocks (<code>replacement has 1 row, data has 0</code>).</li>
+</ul></div>
+</div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.3.4" id="flexsynth-034">flexsynth 0.3.4<a class="anchor" aria-label="anchor" href="#flexsynth-034"></a></h2>
 <div class="section level3">
