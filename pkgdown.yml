@@ -1,5 +1,5 @@
-pandoc: 3.10.2
-pkgdown: 2.2.0
+pandoc: 3.8.3
+pkgdown: 2.2.1
 pkgdown_sha: ~
 articles:
   differential-privacy: differential-privacy.html
@@ -8,7 +8,7 @@ articles:
   nested-longitudinal: nested-longitudinal.html
   star-and-fan-schemas: star-and-fan-schemas.html
   valid-inference: valid-inference.html
-last_built: 2026-12-02T12:16Z
+last_built: 2026-12-02T12:26Z
 urls:
   reference: https://lauyeehow1986-hub.github.io/Flexsynth/reference
   article: https://lauyeehow1986-hub.github.io/Flexsynth/articles
