@@ -131,6 +131,6 @@ pool_synth(res, function(tl) {
 #> <flexsynth_pool> pooled inference from 3 synthetic dataset(s)
 #>   rule: synthpop   population inference   (n = 80, k = 80)
 #>           term  estimate std.error statistic   p.value  conf.low conf.high
-#>    (Intercept)  2998.374   95.2747    31.471 2.18e-217  2811.639  3185.109
-#>  peds_flagTRUE -2297.741  137.0359   -16.767  4.22e-63 -2566.326 -2029.155
+#>    (Intercept)  3078.285  91.26116    33.731 2.06e-249  2899.417  3257.154
+#>  peds_flagTRUE -2371.846 131.05375   -18.098  3.29e-73 -2628.707 -2114.986
 ```

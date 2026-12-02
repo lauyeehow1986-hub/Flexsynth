@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">flexsynth</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.3.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.3.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -44,9 +44,18 @@
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Changelog</h1>
-      <small>Source: <a href="https://github.com/lauyeehow1986-hub/Flexsynth/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
+      <small>Source: <a href="https://github.com/lauyeehow1986-hub/Flexsynth/blob/v0.3.1/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.3.1" id="flexsynth-031">flexsynth 0.3.1<a class="anchor" aria-label="anchor" href="#flexsynth-031"></a></h2>
+<div class="section level3">
+<h3 id="bug-fixes--stability-hardening-0-3-1">Bug Fixes &amp; Stability Hardening<a class="anchor" aria-label="anchor" href="#bug-fixes--stability-hardening-0-3-1"></a></h3>
+<ul><li><p>Fixed an <code>rpart</code> crash (<code>number of rows of matrices must match</code>) in <code>cart_fit()</code> and <code>fit_var()</code> whenever a target column (including 1-level factors or longitudinal missingness indicators that are 100% observed at visit 1 and partially missing at follow-up visits, such as in <code><a href="https://rdrr.io/pkg/survival/man/pbcseq.html" class="external-link">survival::pbcseq</a></code>) has at most one unique non-missing value. Single-class targets now short-circuit cleanly without invoking classification tree splitting.</p></li>
+<li><p>Prevented exponential <code>2^(k - 1)</code> split hangs in <code>rpart</code> when high-cardinality unordered categorical columns are used as predictors (including cross-table predictors in linked Snowflake/Star/Bridge schemas) by lumping rare tail levels into <code>.flexsynth_other</code> inside <code>prep_predictors()</code> and mapping unseen levels consistently at <code>cart_apply()</code> time.</p></li>
+<li><p>Fixed a spurious <code>invalid factor level, NA generated</code> warning inside <code><a href="../reference/diagnose.html">diagnose()</a></code> (<code>pmse_diagnostics()</code>) when stacking real and synthetic frames whose factor columns (such as regenerated <code>factor</code> unit IDs) carry distinct level sets; temporal columns are also normalised prior to <code><a href="https://rdrr.io/r/base/cbind.html" class="external-link">rbind()</a></code>.</p></li>
+</ul></div>
+</div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.3.0" id="flexsynth-030">flexsynth 0.3.0<a class="anchor" aria-label="anchor" href="#flexsynth-030"></a></h2>
 <div class="section level3">
