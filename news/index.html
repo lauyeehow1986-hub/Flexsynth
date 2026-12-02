@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">flexsynth</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.3.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.3.2</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -47,6 +47,15 @@
       <small>Source: <a href="https://github.com/lauyeehow1986-hub/Flexsynth/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.3.2" id="flexsynth-032">flexsynth 0.3.2<a class="anchor" aria-label="anchor" href="#flexsynth-032"></a></h2>
+<div class="section level3">
+<h3 id="bug-fixes--edge-case-hardening-0-3-2">Bug Fixes &amp; Edge-Case Hardening<a class="anchor" aria-label="anchor" href="#bug-fixes--edge-case-hardening-0-3-2"></a></h3>
+<ul><li><p>Enhanced <code>rel_fk(..., coherent_via = ...)</code> inside <code><a href="../reference/rel_schema.html">rel_schema()</a></code> to resolve either the intermediate parent table name or its foreign-key column name, and fail fast with an explicit error if an explicit <code>coherent_via</code> does not match any empirically consistent transitive Diamond path.</p></li>
+<li><p>Enabled Track B linked DP (<code>synth_linked(..., privacy = dp_control(...))</code>) when the root <code>"entity"</code> table references an immutable <code>"lookup"</code> dimension (e.g., <code>dim_patient -&gt; dim_center</code>) by promoting lookup-parented entity roots cleanly and preserving lookup key storage types.</p></li>
+<li><p>Silenced spurious <code>Dropped unused factor level(s) in dependent variable</code> warnings from <code><a href="http://imbs-hl.github.io/ranger/reference/ranger.html" class="external-link">ranger::ranger()</a></code> inside <code>forest_fit()</code> when fitting on subsampled factor targets, while retaining full factor levels on synthetic output.</p></li>
+</ul></div>
+</div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.3.1" id="flexsynth-031">flexsynth 0.3.1<a class="anchor" aria-label="anchor" href="#flexsynth-031"></a></h2>
 <div class="section level3">

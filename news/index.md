@@ -1,5 +1,28 @@
 # Changelog
 
+## flexsynth 0.3.2
+
+### Bug Fixes & Edge-Case Hardening
+
+- Enhanced `rel_fk(..., coherent_via = ...)` inside
+  [`rel_schema()`](https://lauyeehow1986-hub.github.io/Flexsynth/reference/rel_schema.md)
+  to resolve either the intermediate parent table name or its
+  foreign-key column name, and fail fast with an explicit error if an
+  explicit `coherent_via` does not match any empirically consistent
+  transitive Diamond path.
+
+- Enabled Track B linked DP
+  (`synth_linked(..., privacy = dp_control(...))`) when the root
+  `"entity"` table references an immutable `"lookup"` dimension (e.g.,
+  `dim_patient -> dim_center`) by promoting lookup-parented entity roots
+  cleanly and preserving lookup key storage types.
+
+- Silenced spurious
+  `Dropped unused factor level(s) in dependent variable` warnings from
+  [`ranger::ranger()`](http://imbs-hl.github.io/ranger/reference/ranger.md)
+  inside `forest_fit()` when fitting on subsampled factor targets, while
+  retaining full factor levels on synthetic output.
+
 ## flexsynth 0.3.1
 
 ### Bug Fixes & Stability Hardening
