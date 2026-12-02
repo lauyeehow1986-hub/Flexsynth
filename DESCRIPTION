@@ -39,5 +39,6 @@ Suggests:
     litedown
 Config/testthat/edition: 3
 VignetteBuilder: litedown
-URL: https://github.com/lauyeehow1986-hub/Flexsynth
+URL: https://lauyeehow1986-hub.github.io/Flexsynth/,
+    https://github.com/lauyeehow1986-hub/Flexsynth
 BugReports: https://github.com/lauyeehow1986-hub/Flexsynth/issues

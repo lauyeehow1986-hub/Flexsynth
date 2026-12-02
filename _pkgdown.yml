@@ -11,6 +11,8 @@ reference:
     contents:
       - synth
       - synth_linked
+      - as.data.frame.synth_result
+      - as.list.synth_linked_result
 
   - title: Configuration
     desc: Tuning knobs, native temporal controls, relational schema builders, and differential privacy.
@@ -49,6 +51,7 @@ reference:
       integrity checks for linked output.
     contents:
       - diagnose
+      - plot.flexsynth_diagnostics
       - disclosure_risk
       - check_linkage
 
