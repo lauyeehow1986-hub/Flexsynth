@@ -1,23 +1,29 @@
 ## Submission
 
-Update submission of `flexsynth` (version 0.3.0).
+Update submission of `flexsynth` (version 0.3.6).
 
-Version 0.3.0 introduces `rel_schema()` / `rel_fk()` / `rule_sum()` for Star,
-Fan, Snowflake, Associative Bridge, 3NF surrogate primary key, and Diamond
-foreign-key DAG synthesis; native zero-conversion `Date`, `POSIXct`,
-`POSIXlt`, `difftime`, `hms`, and `ITime` support (including Track B fail-closed
-differential privacy domain accounting and continuous diagnostics/DCR);
-linked-engine parity (MAR missingness, conditional counts, table-scoped
-`rule()` constraints, multi-table `pool_synth()`); and `ranger`-accelerated
-forests plus `pmm`, `logreg`, `polyreg`, and `poisson` methods. See `NEWS.md`
-for full details.
+Since version 0.3.0, versions 0.3.1–0.3.6 harden relational DAG synthesis
+(`coherent_via` diamond resolution, lookup-parented entity roots under Track B
+differential privacy, and safe `drop = TRUE` grouping on factor keys), Track B
+differentially private synthesis (ordered factor preservation, single-bin
+`dp_row_normalise()` stability, and longitudinal DP character set-union
+discovery with exact composition accounting), and tree/parametric synthesis
+engines (`prune_linear_predictors()` across `norm`/`normrank`/`pmm`/`logreg`/
+`polyreg`/`poisson`, `ctree_fit()` high-cardinality response bounding and
+predictor lumping, and `cart_fit()` target level pruning). See `NEWS.md` for
+full details.
 
 ## R CMD check results
 
-Checked locally on Windows 11 x64 with R 4.5.1 via
-`R CMD check --as-cran --no-manual flexsynth_0.3.0.tar.gz` (0 errors,
-0 warnings, 0 notes beyond new-submission/local-check notes), and under
-`_R_CHECK_DEPENDS_ONLY_=true` for no-Suggests resilience.
+Checked locally on Windows 11 x64 with R 4.5.2 via
+`R CMD check --as-cran --no-manual flexsynth_0.3.6.tar.gz` (0 errors,
+0 warnings, 0 package-code notes; only local TLS proxy URL/CRAN-incoming notes
+and a Windows `NULL` check-directory note).
+
+Verified via GitHub Actions `R-CMD-check` across:
+* `ubuntu-latest` (R release, devel, oldrel-1)
+* `windows-latest` (R release)
+* `macos-latest` (R release)
 
 ## Downstream dependencies
 
