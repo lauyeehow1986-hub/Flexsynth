@@ -1,3 +1,18 @@
+# flexsynth 0.3.3
+
+## Bug Fixes & Stability Hardening
+
+* Hardened `ctree_fit()` / `ctree_draw()` against `partykit::ctree()`'s
+  `>= 31`-level unordered split crash and combinatorial slowdown by collapsing
+  high-cardinality unordered predictors via `prep_predictors(..., max_levels = 16L)`,
+  dropping unused response factor levels before fitting, and adding a 1-class
+  post-bootstrap short-circuit.
+
+* Preserved the `"ordered"` S3 class for ordered factors (both modelled columns
+  and longitudinal structural indices) across Track B differentially private
+  synthesis (`dp_col_domain()`, `dp_decode_col()`, and
+  `dp_index_as_position()`).
+
 # flexsynth 0.3.2
 
 ## Bug Fixes & Edge-Case Hardening

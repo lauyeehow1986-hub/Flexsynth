@@ -160,7 +160,8 @@ dp_domain_column <- function(v, nbin, bound = NULL, levels = NULL) {
          edges = edges, nbin = length(edges) - 1L, derived = derived)
   } else if (is.factor(v)) {
     lv <- levels(v)
-    list(kind = "factor", levels = lv, nbin = length(lv), derived = FALSE)
+    list(kind = "factor", levels = lv, ordered = is.ordered(v),
+         nbin = length(lv), derived = FALSE)
   } else if (is.logical(v)) {
     list(kind = "logical", levels = c("FALSE", "TRUE"), nbin = 2L,
          derived = FALSE)
@@ -306,7 +307,8 @@ dp_decode <- function(col_dom, codes) {
   } else if (col_dom$kind == "logical") {
     col_dom$levels[codes] == "TRUE"
   } else if (col_dom$kind == "factor") {
-    factor(col_dom$levels[codes], levels = col_dom$levels)
+    factor(col_dom$levels[codes], levels = col_dom$levels,
+           ordered = isTRUE(col_dom$ordered))
   } else {
     col_dom$levels[codes]
   }

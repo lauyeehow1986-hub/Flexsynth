@@ -299,7 +299,8 @@ dp_markov_codes_tensor <- function(init_model, tensors, ppos, vars, held,
 dp_index_as_position <- function(template, pos) {
   if (is.factor(template)) {
     lv <- levels(template)
-    factor(lv[pmin(pos, length(lv))], levels = lv)
+    factor(lv[pmin(pos, length(lv))], levels = lv,
+           ordered = is.ordered(template))
   } else if (is.integer(template)) {
     as.integer(pos)
   } else if (is.numeric(template)) {

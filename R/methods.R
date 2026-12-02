@@ -309,22 +309,37 @@ ctree_fit <- function(y, x, control) {
     stop("method = \"ctree\" needs the 'partykit' package. ",
          "install.packages(\"partykit\").", call. = FALSE)
   }
-  x  <- prep_predictors(x)
   yy <- y
   if (isTRUE(control$proper)) {
     bi <- sample.int(length(y), length(y), replace = TRUE)
     yy <- y[bi]; x <- x[bi, , drop = FALSE]
   }
+  if (length(unique(yy[!is.na(yy)])) <= 1L) {
+    x <- prep_predictors(x)
+    return(list(fit = NULL, y = yy, tr_leaf = rep(1L, length(yy)), xref = x))
+  }
+  # partykit::ctree enforces a 30-level ceiling on unordered splits; collapse
+  # high-cardinality unordered predictors via max_levels = 16L before fitting.
+  x <- prep_predictors(x, max_levels = 16L)
   # partykit::ctree needs a factor/numeric response; a bare character (or
   # logical) column trips ".y2infl: unknown response class". Coerce for the fit
   # only -- draws still sample the original values held in `yy`.
-  resp <- if (is.character(yy) || is.logical(yy)) factor(yy) else yy
+  resp <- if (is.character(yy) || is.logical(yy)) {
+    factor(yy)
+  } else if (is.factor(yy)) {
+    droplevels(yy)
+  } else {
+    yy
+  }
   df  <- data.frame(.y = resp, x, check.names = FALSE)
   fit <- partykit::ctree(stats::as.formula(".y ~ ."), data = df)
   node <- predict(fit, type = "node")
   list(fit = fit, y = yy, tr_leaf = as.integer(node), xref = x)
 }
 ctree_draw <- function(model, x, n, control) {
+  if (is.null(model$fit)) {
+    return(sample_draw(model$y, n, proper = FALSE))
+  }
   x    <- prep_predictors(x, levels_from = model$xref)
   node <- as.integer(predict(model$fit, newdata = x, type = "node"))
   draw_from_leaves(model$y, model$tr_leaf, node)
