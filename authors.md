@@ -7,7 +7,7 @@
 ## Citation
 
 Source:
-[`DESCRIPTION`](https://github.com/lauyeehow1986-hub/Flexsynth/blob/v0.3.1/DESCRIPTION)
+[`DESCRIPTION`](https://github.com/lauyeehow1986-hub/Flexsynth/blob/main/DESCRIPTION)
 
 Lau Y (2026). *flexsynth: Flexible Synthetic Data for Relational and
 Temporal Data*. R package version 0.3.1,
