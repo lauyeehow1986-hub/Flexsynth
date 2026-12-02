@@ -147,7 +147,7 @@ dp_fit_child_cross <- function(child_codes, child_nbins,
   cond <- lapply(edges, function(e) {
     a <- e[1L]; b <- e[2L]                              # b is always a child node
     jt <- if (a < b) joints[[a, b]] else t(joints[[b, a]])  # orient rows = a
-    t(apply(jt, 1L, dp_normalise))                     # P(b | a)
+    dp_row_normalise(jt)                               # P(b | a)
   })
 
   # Child-by-child mutual information (post-processing of the already-measured

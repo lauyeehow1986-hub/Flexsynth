@@ -1,3 +1,11 @@
+# flexsynth 0.3.4
+
+## Bug fixes & improvements
+
+* Fixed `subscript out of bounds` crashes across all Track B DP engines (`dp_fit_model()`, adaptive/annealed, AIM, PGM reconciliation, GreedyBayes, longitudinal transitions/tensors, and cross-table linked fitters) whenever a child or constant/DP-set-union-collapsed column had a single bin (`nbin == 1L`): replaced `t(apply(..., 1L, dp_normalise))` dimension-dropping matrix transposes with a dimension-safe `dp_row_normalise()` helper.
+* Extended DP set-union character category discovery (`domain = "dp"`, `delta > 0`) to longitudinal DP (`synth(..., structure = ~ id / visit, privacy = dp_control(...))`) with exact `(epsilon, delta)` composition accounting over shared `domain_frac`, matching flat DP while keeping fail-closed guards for `domain = "public"` and `delta = 0`.
+* Fixed minor missing-space typography in `dp_classify_columns()` category/type error messages.
+
 # flexsynth 0.3.3
 
 ## Bug Fixes & Stability Hardening

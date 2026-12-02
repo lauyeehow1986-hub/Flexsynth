@@ -16,6 +16,19 @@ dp_normalise <- function(x) {
   if (s <= 0) rep(1 / length(x), length(x)) else x / s
 }
 
+# Row-normalise a nonneg nr x nc matrix to row-stochastic P(col | row),
+# preserving nr x nc dimensions even when nc == 1L or nr == 1L.
+dp_row_normalise <- function(mat) {
+  nr <- nrow(mat); nc <- ncol(mat)
+  if (nc == 1L) return(matrix(1, nrow = nr, ncol = 1L))
+  mat <- pmax(mat, 0)
+  rs <- rowSums(mat)
+  out <- mat / ifelse(rs > 0, rs, 1)
+  zero <- rs <= 0
+  if (any(zero)) out[zero, ] <- 1 / nc
+  out
+}
+
 # Sample n categorical draws (indices 1..length(prob)) from a weight vector.
 dp_sample_cat <- function(n, prob) {
   prob <- dp_normalise(prob)
@@ -110,7 +123,7 @@ dp_fit_model <- function(codes, nbins, dp, calib, calib_struct = NULL) {
     cond <- lapply(edges, function(e) {
       p <- e[1L]; ch <- e[2L]
       joint <- if (p < ch) joints[[p, ch]] else t(joints[[ch, p]])  # rows=parent
-      t(apply(joint, 1L, dp_normalise))               # P(child | parent)
+      dp_row_normalise(joint)                          # P(child | parent)
     })
   } else {
     # Budget-efficient: a cheap all-pairs scan under `calib_struct` picks the
@@ -128,7 +141,7 @@ dp_fit_model <- function(codes, nbins, dp, calib, calib_struct = NULL) {
       tab <- dp_joint_counts(codes[[p]], codes[[ch]], nbins[p], nbins[ch])
       noisy <- pmax(matrix(calib$add_noise(as.vector(tab)),
                            nbins[p], nbins[ch]), 0)
-      t(apply(noisy, 1L, dp_normalise))                # P(child | parent)
+      dp_row_normalise(noisy)                           # P(child | parent)
     })
   }
 

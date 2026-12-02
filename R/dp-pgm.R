@@ -296,7 +296,7 @@ dp_pgm_reconcile <- function(cliques, measurements, nbins, vars, n_est,
       A <- array(jf$vals, dim = jf$dims)
       B <- apply(A, c(posS, posV), sum)              # dims: sep..., then new
       cond <- matrix(as.vector(B), prod(nbins[sep]), nbins[new])
-      cl_out[[c]]$cond <- t(apply(cond, 1L, dp_normalise))
+      cl_out[[c]]$cond <- dp_row_normalise(cond)
     }
   }
   list(cliques = cl_out, mu = bel, loss0 = opt$loss0, loss = opt$loss,

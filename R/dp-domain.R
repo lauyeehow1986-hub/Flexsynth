@@ -59,9 +59,9 @@ dp_classify_columns <- function(cdata, vars, dp, table = NULL,
   }
   if (dp$domain %in% c("public", "dp") && length(bad_cols)) {
     stop(sprintf(paste0(
-      "DP synthesis with domain = \"%s\" (%s)does not support column(s) %s ",
+      "DP synthesis with domain = \"%s\" (%s) does not support column(s) %s ",
       "of class %s. Convert to numeric, Date/POSIXct/difftime/hms, factor, or logical."),
-      dp$domain, if (nzchar(prefix)) prefix else "flat/longitudinal ",
+      dp$domain, if (nzchar(prefix)) trimws(prefix) else "flat/longitudinal",
       paste(bad_cols, collapse = ", "),
       paste(unique(bad_cls), collapse = ", ")), call. = FALSE)
   }
@@ -76,10 +76,10 @@ dp_classify_columns <- function(cdata, vars, dp, table = NULL,
   if (length(char_vars)) {
     if (!allow_char_setunion && dp$domain %in% c("dp", "public")) {
       stop(sprintf(paste0(
-        "DP synthesis with domain = \"%s\" (%s)needs a public category set for %s: ",
+        "DP synthesis with domain = \"%s\" (%s) needs a public category set for %s: ",
         "convert the character column(s) to factors (with their full `levels`), ",
         "or use domain = \"data\" (not accounted)."),
-        dp$domain, if (nzchar(prefix)) prefix else "longitudinal ",
+        dp$domain, if (nzchar(prefix)) trimws(prefix) else "longitudinal",
         paste(char_vars, collapse = ", ")), call. = FALSE)
     }
     if (allow_char_setunion && dp$domain == "public") {

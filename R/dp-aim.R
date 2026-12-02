@@ -457,7 +457,7 @@ dp_sample_codes_pgm <- function(model, n) {
     } else {
       B <- apply(A, c(posS, posV), sum)              # dims: sep..., then new...
       cond <- matrix(as.vector(B), prod(nbins[sep]), prod(nbins[new]))
-      cond <- t(apply(cond, 1L, dp_normalise))
+      cond <- dp_row_normalise(cond)
       sep_idx <- dp_combo_index(lapply(sep, function(s) out[, s]), nbins[sep])
       for (u in unique(sep_idx)) {
         rows <- which(sep_idx == u)

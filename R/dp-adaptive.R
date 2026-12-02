@@ -192,7 +192,7 @@ dp_fit_model_adaptive <- function(codes, nbins, dp, calib, w, sel_eps, cap,
     posS <- match(S, cvars); posV <- match(v, cvars)
     B <- apply(A, c(posS, posV), sum)                 # dims: S... then v
     cond <- matrix(as.vector(B), prod(nbins[S]), nbins[v])
-    cond <- t(apply(cond, 1L, dp_normalise))
+    cond <- dp_row_normalise(cond)
     arrays[[length(arrays) + 1L]] <- A
     cliques[[length(cliques) + 1L]] <- list(vars = cvars, sep = S, new = v, cond = cond)
     covered[v] <- TRUE
@@ -313,7 +313,7 @@ dp_fit_model_bayes <- function(codes, nbins, dp, calib, degree, sel_eps, cap) {
     posP <- match(P, fam); posV <- match(v, fam)
     B <- apply(A, c(posP, posV), sum)                # dims: parents... then v
     cond <- matrix(as.vector(B), prod(nbins[P]), nbins[v])
-    cond <- t(apply(cond, 1L, dp_normalise))         # P(v | parents), rows=combo
+    cond <- dp_row_normalise(cond)                   # P(v | parents), rows=combo
     step <- step + 1L
     cliques[[step]] <- list(vars = fam, sep = P, new = v, cond = cond)
     added <- c(added, v)
@@ -496,7 +496,7 @@ dp_fit_model_adaptive_anneal <- function(codes, nbins, dp, w, cap,
     A <- measure_clique(cvars, np_r)
     posS <- match(S, cvars); posV <- match(v, cvars)
     B <- apply(A, c(posS, posV), sum)
-    cond <- t(apply(matrix(as.vector(B), prod(nbins[S]), nbins[v]), 1L, dp_normalise))
+    cond <- dp_row_normalise(matrix(as.vector(B), prod(nbins[S]), nbins[v]))
     signal_test(as.vector(A), cand_ref[[pick_i]] * n_est, np_r)
     arrays[[length(arrays) + 1L]] <- A; clique_np[length(clique_np) + 1L] <- np_r
     cliques[[length(cliques) + 1L]] <- list(vars = cvars, sep = S, new = v, cond = cond)
@@ -516,8 +516,8 @@ dp_fit_model_adaptive_anneal <- function(codes, nbins, dp, w, cap,
     } else {
       posS <- match(cl$sep, cl$vars); posV <- match(cl$new, cl$vars)
       B <- apply(A, c(posS, posV), sum)
-      cliques[[ci]]$cond <<- t(apply(matrix(as.vector(B), prod(nbins[cl$sep]),
-                                            nbins[cl$new]), 1L, dp_normalise))
+      cliques[[ci]]$cond <<- dp_row_normalise(
+        matrix(as.vector(B), prod(nbins[cl$sep]), nbins[cl$new]))
     }
   }
   max_refine <- 8L * d
