@@ -8,6 +8,10 @@ on:
 
 name: pkgdown
 
+concurrency:
+  group: pkgdown-gh-pages
+  cancel-in-progress: false
+
 jobs:
   pkgdown:
     runs-on: ubuntu-latest
