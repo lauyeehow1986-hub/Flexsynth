@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">flexsynth</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.7</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.8</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -45,9 +45,22 @@
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Changelog</h1>
-      <small>Source: <a href="https://github.com/lauyeehow1986-hub/Flexsynth/blob/v0.5.7/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
+      <small>Source: <a href="https://github.com/lauyeehow1986-hub/Flexsynth/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.5.8" id="flexsynth-058">flexsynth 0.5.8<a class="anchor" aria-label="anchor" href="#flexsynth-058"></a></h2>
+<div class="section level3">
+<h3 id="bug-fixes-0-5-8">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-0-5-8"></a></h3>
+<p>Hardening patches from the Round 9 1,000-dataset open-source validation sweep (<code>998/1,000</code> passed, <code>0</code> warnings, <code>2</code> encoding errors on <code>v0.5.7</code> across TidyTuesday CSVs):</p>
+<ul><li>
+<strong><code>ctree_fit()</code> / <code>prune_linear_predictors()</code> (<code>R/methods.R</code>):</strong> Uses byte-safe <code>nchar(..., type = "bytes", allowNA = TRUE)</code> with <code>na.rm = TRUE</code>, preventing <code>invalid multibyte string</code> errors on non-UTF-8/malformed categorical strings.</li>
+<li>
+<strong><code><a href="../reference/plot.flexsynth_diagnostics.html">plot.flexsynth_diagnostics()</a></code> (<code>R/diagnose.R</code>):</strong> Transliterates display labels safely via <code>iconv(..., to = "ASCII", sub = "?")</code> before <code>gsub(..., useBytes = TRUE)</code> and <code>nchar(..., type = "bytes")</code>, eliminating <code>input string ... is invalid</code> errors on raw non-UTF-8 CSV labels during PDF plotting.</li>
+<li>
+<strong><code>diagnose_relational.R</code>:</strong> Adds <code>useBytes = TRUE</code> to <code><a href="https://rdrr.io/r/base/grep.html" class="external-link">gsub()</a></code> when constructing safe categorical level indicator names.</li>
+</ul></div>
+</div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.5.7" id="flexsynth-057">flexsynth 0.5.7<a class="anchor" aria-label="anchor" href="#flexsynth-057"></a></h2>
 <div class="section level3">
