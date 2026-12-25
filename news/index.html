@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">flexsynth</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.5</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.6</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -45,9 +45,20 @@
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Changelog</h1>
-      <small>Source: <a href="https://github.com/lauyeehow1986-hub/Flexsynth/blob/v0.5.5/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
+      <small>Source: <a href="https://github.com/lauyeehow1986-hub/Flexsynth/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.5.6" id="flexsynth-056">flexsynth 0.5.6<a class="anchor" aria-label="anchor" href="#flexsynth-056"></a></h2>
+<div class="section level3">
+<h3 id="bug-fixes-0-5-6">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-0-5-6"></a></h3>
+<p>Hardening patches from the Round 7 1,000-dataset open-source validation sweep (<code>996/1,000</code> passed, <code>2</code> warnings, <code>2</code> failures on <code>v0.5.5</code> across OpenML datasets):</p>
+<ul><li>
+<strong><code>ctree_fit()</code> (<code>R/methods.R</code>):</strong> Drops all-<code>NA</code> / non-finite-only predictor columns before calling <code><a href="https://rdrr.io/pkg/partykit/man/ctree.html" class="external-link">partykit::ctree()</a></code> (preventing <code><a href="https://rdrr.io/pkg/inum/man/interval.html" class="external-link">inum::interval()</a></code> <code>invalid number of intervals</code> errors), short-circuits all-singleton unordered categorical targets (<code>max(tab) &lt;= 1L</code>) to marginal leaf sampling, and recodes ultra-long factor response labels (<code>nchar &gt; 120</code>) to short internal tokens during fitting (preventing <code>model.matrix(~ response - 1)</code> <code>term names will be truncated</code> warnings while still drawing original uncollapsed values from leaves).</li>
+<li>
+<strong><code><a href="../reference/plot.flexsynth_diagnostics.html">plot.flexsynth_diagnostics()</a></code> (<code>R/diagnose.R</code>):</strong> Replaces control characters (<code>[[:cntrl:]]+</code>, e.g., tabs/newlines) with spaces and truncates display labels at 40 characters for <code><a href="https://rdrr.io/r/graphics/barplot.html" class="external-link">graphics::barplot()</a></code>, preventing <code>font width unknown for character 0x09</code> warnings on PDF/cp1252 devices.</li>
+</ul></div>
+</div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.5.5" id="flexsynth-055">flexsynth 0.5.5<a class="anchor" aria-label="anchor" href="#flexsynth-055"></a></h2>
 <div class="section level3">
