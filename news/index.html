@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">flexsynth</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.6</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.7</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -45,9 +45,18 @@
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Changelog</h1>
-      <small>Source: <a href="https://github.com/lauyeehow1986-hub/Flexsynth/blob/v0.5.6/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
+      <small>Source: <a href="https://github.com/lauyeehow1986-hub/Flexsynth/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.5.7" id="flexsynth-057">flexsynth 0.5.7<a class="anchor" aria-label="anchor" href="#flexsynth-057"></a></h2>
+<div class="section level3">
+<h3 id="bug-fixes-0-5-7">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-0-5-7"></a></h3>
+<p>Hardening patch from the Round 8 1,000-dataset open-source validation sweep (<code>998/1,000</code> passed, <code>1</code> CSV-truncation harness warning, <code>1</code> package error on <code>v0.5.6</code> across OpenML and TidyTuesday):</p>
+<ul><li>
+<strong><code>ctree_fit()</code> (<code>R/methods.R</code>):</strong> Drops constant predictors (<code>&lt; 2</code> unique finite/non-<code>NA</code> values) before calling <code><a href="https://rdrr.io/pkg/partykit/man/ctree.html" class="external-link">partykit::ctree()</a></code>, preventing <code><a href="https://rdrr.io/pkg/inum/man/interval.html" class="external-link">inum::interval()</a></code> <code>'breaks' are not unique</code> errors on huge-magnitude constant doubles (e.g., <code>2.018e13</code> where <code>xmin - tol == xmin</code> in IEEE-754 arithmetic).</li>
+</ul></div>
+</div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.5.6" id="flexsynth-056">flexsynth 0.5.6<a class="anchor" aria-label="anchor" href="#flexsynth-056"></a></h2>
 <div class="section level3">

@@ -1,5 +1,21 @@
 # Changelog
 
+## flexsynth 0.5.7
+
+### Bug fixes
+
+Hardening patch from the Round 8 1,000-dataset open-source validation
+sweep (`998/1,000` passed, `1` CSV-truncation harness warning, `1`
+package error on `v0.5.6` across OpenML and TidyTuesday):
+
+- **`ctree_fit()` (`R/methods.R`):** Drops constant predictors (`< 2`
+  unique finite/non-`NA` values) before calling
+  [`partykit::ctree()`](https://rdrr.io/pkg/partykit/man/ctree.html),
+  preventing
+  [`inum::interval()`](https://rdrr.io/pkg/inum/man/interval.html)
+  `'breaks' are not unique` errors on huge-magnitude constant doubles
+  (e.g., `2.018e13` where `xmin - tol == xmin` in IEEE-754 arithmetic).
+
 ## flexsynth 0.5.6
 
 ### Bug fixes
