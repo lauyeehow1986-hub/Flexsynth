@@ -332,6 +332,14 @@ ctree_fit <- function(y, x, control) {
   # align xref to the observed levels here so predict.party() never rejects
   # a level that was dropped during proper = TRUE bootstrap resampling.
   x <- droplevels(x)
+  # Drop all-NA or non-finite-only predictors that crash inum::interval().
+  keep_x <- vapply(x, function(col) {
+    if (is.numeric(col)) any(is.finite(col)) else any(!is.na(col))
+  }, logical(1L))
+  x <- x[, keep_x, drop = FALSE]
+  if (!ncol(x)) {
+    return(list(fit = NULL, y = yy, tr_leaf = rep(1L, length(yy)), xref = x))
+  }
   # partykit::ctree needs a factor/numeric response; a bare character (or
   # logical) column trips ".y2infl: unknown response class". Coerce for the fit
   # only -- draws still sample the original values held in `yy`.
@@ -343,13 +351,22 @@ ctree_fit <- function(y, x, control) {
     yy
   }
   # Bound unordered response cardinality for partykit::ctree()'s O((Ky*Kx)^3)
-  # linear-statistic covariance matrix; draws still sample uncollapsed `yy`.
+  # linear-statistic covariance matrix and short-circuit all-singleton targets;
+  # draws still sample uncollapsed `yy`.
   if (is.factor(resp) && !is.ordered(resp) && nlevels(resp) > 20L) {
     ch <- as.character(resp)
     tab <- sort(table(ch), decreasing = TRUE)
+    if (length(tab) == 0L || max(tab) <= 1L) {
+      return(list(fit = NULL, y = yy, tr_leaf = rep(1L, length(yy)), xref = x))
+    }
     top_levs <- names(tab)[seq_len(min(length(tab), 19L))]
     mapped <- ifelse(is.na(ch) | ch %in% top_levs, ch, ".flexsynth_other")
     resp <- factor(mapped, levels = c(top_levs, ".flexsynth_other"))
+  }
+  # Recode ultra-long factor response labels during tree fitting so partykit's
+  # internal model.matrix(~ response - 1) never emits truncation warnings.
+  if (is.factor(resp) && any(nchar(levels(resp)) > 120L)) {
+    levels(resp) <- paste0("L", seq_len(nlevels(resp)))
   }
   df  <- data.frame(.y = resp, x, check.names = FALSE)
   fit <- partykit::ctree(stats::as.formula(".y ~ ."), data = df)

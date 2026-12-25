@@ -492,7 +492,10 @@ plot.flexsynth_diagnostics <- function(x, vars = NULL, max_panels = 12L, ...) {
       }
       pr <- tabulate(match(as.character(xr), lev), length(lev)) / length(xr)
       ps <- tabulate(match(as.character(xs), lev), length(lev)) / length(xs)
-      graphics::barplot(rbind(pr, ps), beside = TRUE, names.arg = lev,
+      disp_lev <- gsub("[[:cntrl:]]+", " ", lev)
+      disp_lev <- ifelse(nchar(disp_lev) > 40L,
+                         paste0(substr(disp_lev, 1L, 37L), "..."), disp_lev)
+      graphics::barplot(rbind(pr, ps), beside = TRUE, names.arg = disp_lev,
                         col = c(cr, cs), border = NA, main = v, ylab = "prop",
                         las = 2, cex.names = 0.7)
     }

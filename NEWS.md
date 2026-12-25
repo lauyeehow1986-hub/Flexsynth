@@ -1,3 +1,12 @@
+# flexsynth 0.5.6
+
+## Bug fixes
+
+Hardening patches from the Round 7 1,000-dataset open-source validation sweep (`996/1,000` passed, `2` warnings, `2` failures on `v0.5.5` across OpenML datasets):
+
+* **`ctree_fit()` (`R/methods.R`):** Drops all-`NA` / non-finite-only predictor columns before calling `partykit::ctree()` (preventing `inum::interval()` `invalid number of intervals` errors), short-circuits all-singleton unordered categorical targets (`max(tab) <= 1L`) to marginal leaf sampling, and recodes ultra-long factor response labels (`nchar > 120`) to short internal tokens during fitting (preventing `model.matrix(~ response - 1)` `term names will be truncated` warnings while still drawing original uncollapsed values from leaves).
+* **`plot.flexsynth_diagnostics()` (`R/diagnose.R`):** Replaces control characters (`[[:cntrl:]]+`, e.g., tabs/newlines) with spaces and truncates display labels at 40 characters for `graphics::barplot()`, preventing `font width unknown for character 0x09` warnings on PDF/cp1252 devices.
+
 # flexsynth 0.5.5
 
 ## Bug fixes & performance
