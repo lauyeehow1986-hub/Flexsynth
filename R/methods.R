@@ -332,9 +332,11 @@ ctree_fit <- function(y, x, control) {
   # align xref to the observed levels here so predict.party() never rejects
   # a level that was dropped during proper = TRUE bootstrap resampling.
   x <- droplevels(x)
-  # Drop all-NA or non-finite-only predictors that crash inum::interval().
+  # Drop all-NA, non-finite-only, and constant predictors that cannot split
+  # and crash inum::interval() on huge-magnitude constants (xmin - tol == xmin).
   keep_x <- vapply(x, function(col) {
-    if (is.numeric(col)) any(is.finite(col)) else any(!is.na(col))
+    if (is.numeric(col)) length(unique(col[is.finite(col)])) >= 2L
+    else length(unique(col[!is.na(col)])) >= 2L
   }, logical(1L))
   x <- x[, keep_x, drop = FALSE]
   if (!ncol(x)) {
