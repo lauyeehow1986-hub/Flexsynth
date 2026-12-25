@@ -53,6 +53,8 @@ univariate_diagnostics <- function(real, syn, vars) {
         stringsAsFactors = FALSE
       )
     } else if (is.numeric(xr)) {
+      xr <- as.numeric(xr)
+      xs <- as.numeric(xs)
       data.frame(
         variable  = v,
         type      = "numeric",
@@ -111,15 +113,18 @@ correlation_diagnostics <- function(real, syn, vars) {
 # Bias-corrected Cramer's V between two categorical vectors, in [0, 1].
 cramers_v <- function(a, b) {
   tab <- table(a, b)
-  if (nrow(tab) < 2L || ncol(tab) < 2L) return(NA_real_)
-  chi <- suppressWarnings(stats::chisq.test(tab, correct = FALSE)$statistic)
+  if (length(tab) == 0L) return(NA_real_)
+  tab <- tab[rowSums(tab) > 0L, colSums(tab) > 0L, drop = FALSE]
   n   <- sum(tab)
+  if (nrow(tab) < 2L || ncol(tab) < 2L || n <= 1L) return(NA_real_)
+  chi <- suppressWarnings(stats::chisq.test(tab, correct = FALSE)$statistic)
+  if (!is.finite(chi)) return(NA_real_)
   phi2 <- chi / n
   r <- nrow(tab); k <- ncol(tab)
   phi2c <- max(0, phi2 - (r - 1) * (k - 1) / (n - 1))
   rc <- r - (r - 1)^2 / (n - 1); kc <- k - (k - 1)^2 / (n - 1)
   denom <- min(rc - 1, kc - 1)
-  if (denom <= 0) return(NA_real_)
+  if (!is.finite(denom) || denom <= 0) return(NA_real_)
   sqrt(phi2c / denom)
 }
 
@@ -167,6 +172,11 @@ pmse_diagnostics <- function(real, syn, vars, propensity = "logistic") {
     if (is_temporal(r_sub[[v]]) || is_temporal(s_sub[[v]])) {
       r_sub[[v]] <- temporal_to_numeric(r_sub[[v]])
       s_sub[[v]] <- temporal_to_numeric(s_sub[[v]])
+    } else if (stats::is.ts(r_sub[[v]]) || stats::is.ts(s_sub[[v]]) ||
+               (is.matrix(r_sub[[v]]) && ncol(r_sub[[v]]) == 1L) ||
+               (is.matrix(s_sub[[v]]) && ncol(s_sub[[v]]) == 1L)) {
+      r_sub[[v]] <- as.numeric(r_sub[[v]])
+      s_sub[[v]] <- as.numeric(s_sub[[v]])
     } else if (is.factor(r_sub[[v]]) || is.factor(s_sub[[v]]) ||
                is.character(r_sub[[v]]) || is.character(s_sub[[v]])) {
       rc <- as.character(r_sub[[v]])

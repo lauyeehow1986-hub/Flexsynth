@@ -36,6 +36,16 @@ validate_synth_inputs <- function(data, structure, tuning, privacy, m) {
   if (!is.data.frame(data)) {
     stop("`data` must be a data.frame in long format.", call. = FALSE)
   }
+  bad_mat <- names(data)[vapply(data, function(col) {
+    d <- dim(col)
+    !is.null(d) && length(d) >= 2L && d[2L] > 1L
+  }, logical(1L))]
+  if (length(bad_mat)) {
+    stop(sprintf(
+      "Unsupported multi-column matrix/array column(s) in `data`: %s. Split into atomic columns (e.g., separate time and status columns for survival::Surv) before calling synth().",
+      paste(bad_mat, collapse = ", ")
+    ), call. = FALSE)
+  }
   validate_structure(structure)
   validate_control(tuning)
   validate_privacy(privacy)

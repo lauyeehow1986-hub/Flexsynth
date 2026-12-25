@@ -39,6 +39,8 @@ list_methods <- function() sort(ls(envir = .method_registry))
 # predictors falls back to the marginal sampler; a type check keeps numeric-only
 # / categorical-only methods from being applied to the wrong kind of variable.
 fit_var <- function(y, xtrain, preds, method, control) {
+  if (is.matrix(y) && ncol(y) == 1L) y <- as.vector(y)
+  if (stats::is.ts(y)) y <- as.numeric(y)
   spec <- get_method(method)
   if (length(preds) == 0L && isTRUE(spec$needs_predictors)) {
     spec <- get_method("sample")
@@ -167,12 +169,17 @@ resolve_smoothing <- function(control, data, cols, min_distinct = 20L) {
 # bandwidth, then clamp to the observed range. Degenerate (few-valued) or
 # non-numeric draws are returned unchanged; integer targets stay integer.
 smooth_draw <- function(val, yref) {
-  if (!is.numeric(val) || length(unique(val[!is.na(val)])) < 3L) return(val)
-  bw <- stats::bw.nrd0(val)
+  if (!is.numeric(val)) return(val)
+  fin <- is.finite(val)
+  if (sum(fin) < 3L || length(unique(val[fin])) < 3L) return(val)
+  bw <- stats::bw.nrd0(val[fin])
   if (!is.finite(bw) || bw <= 0) return(val)
-  out <- val + stats::rnorm(length(val), 0, bw)
-  rng <- range(yref, na.rm = TRUE)
-  out <- pmin(pmax(out, rng[1L]), rng[2L])
+  yfin <- yref[is.finite(yref)]
+  if (!length(yfin)) return(val)
+  rng <- range(yfin)
+  out <- val
+  out[fin] <- val[fin] + stats::rnorm(sum(fin), 0, bw)
+  out[fin] <- pmin(pmax(out[fin], rng[1L]), rng[2L])
   if (is.integer(yref)) out <- as.integer(round(out))
   out
 }
@@ -379,6 +386,14 @@ prune_linear_predictors <- function(xp, cc, drop_unused_levels = FALSE) {
       }
     }
   }
+  if (ncol(out)) {
+    for (nm in names(out)) {
+      if (is.ordered(out[[nm]]) && nlevels(out[[nm]]) > 12L) {
+        out[[nm]] <- factor(as.character(out[[nm]]),
+                            levels = levels(out[[nm]]), ordered = FALSE)
+      }
+    }
+  }
   out
 }
 
@@ -572,7 +587,8 @@ logreg_draw <- function(model, x, n, control) {
   draw <- stats::rbinom(nrow(x), 1L, p)
   vals <- model$levels[draw + 1L]
   if (is.logical(model$template)) return(vals == "TRUE")
-  if (is.factor(model$template))  return(factor(vals, levels = model$levels))
+  if (is.factor(model$template))  return(factor(vals, levels = model$levels,
+                                                ordered = is.ordered(model$template)))
   vals
 }
 method_logreg <- list(fit = logreg_fit, draw = logreg_draw,
@@ -625,7 +641,8 @@ polyreg_draw <- function(model, x, n, control) {
   idx <- apply(P, 1L, function(pr) sample.int(K, 1L, prob = pr))
   vals <- model$levels[idx]
   if (is.logical(model$template)) return(vals == "TRUE")
-  if (is.factor(model$template))  return(factor(vals, levels = model$levels))
+  if (is.factor(model$template))  return(factor(vals, levels = model$levels,
+                                                ordered = is.ordered(model$template)))
   vals
 }
 method_polyreg <- list(fit = polyreg_fit, draw = polyreg_draw,

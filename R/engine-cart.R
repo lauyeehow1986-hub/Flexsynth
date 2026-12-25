@@ -108,6 +108,11 @@ prep_predictors <- function(x, levels_from = NULL, max_levels = NULL) {
   x <- as.data.frame(x, stringsAsFactors = FALSE)
   other_lbl <- ".flexsynth_other"
   for (nm in names(x)) {
+    if (is.matrix(x[[nm]]) && ncol(x[[nm]]) == 1L) {
+      x[[nm]] <- as.vector(x[[nm]])
+    } else if (stats::is.ts(x[[nm]])) {
+      x[[nm]] <- as.numeric(x[[nm]])
+    }
     if (is.character(x[[nm]]) || is.logical(x[[nm]])) {
       x[[nm]] <- factor(x[[nm]])
     }
@@ -130,13 +135,14 @@ prep_predictors <- function(x, levels_from = NULL, max_levels = NULL) {
     for (nm in names(x)) {
       if (is.factor(levels_from[[nm]])) {
         ref_levs <- levels(levels_from[[nm]])
+        is_ord <- is.ordered(levels_from[[nm]])
         if (other_lbl %in% ref_levs) {
           ch <- as.character(x[[nm]])
           unseen <- !is.na(ch) & !(ch %in% ref_levs)
           if (any(unseen)) ch[unseen] <- other_lbl
-          x[[nm]] <- factor(ch, levels = ref_levs)
+          x[[nm]] <- factor(ch, levels = ref_levs, ordered = is_ord)
         } else {
-          x[[nm]] <- factor(x[[nm]], levels = ref_levs)
+          x[[nm]] <- factor(x[[nm]], levels = ref_levs, ordered = is_ord)
         }
       }
     }
@@ -195,12 +201,34 @@ cart_fit <- function(y, xtrain, control, bootstrap = isTRUE(control$proper)) {
     return(list(fit = NULL, y = yy, tr_leaf = rep(1L, length(yy)), xref = xtrain))
   }
   method <- if (is.numeric(yy)) "anova" else "class"
-  resp_fit <- if (is.factor(yy)) droplevels(yy) else yy
+  resp_fit <- if (method == "class") {
+    if (is.character(yy) || is.logical(yy)) {
+      factor(yy)
+    } else if (is.factor(yy)) {
+      droplevels(yy)
+    } else {
+      yy
+    }
+  } else {
+    yy
+  }
+  if (method == "class" && is.factor(resp_fit) && !is.ordered(resp_fit) &&
+      nlevels(resp_fit) > 20L) {
+    ch <- as.character(resp_fit)
+    tab <- sort(table(ch), decreasing = TRUE)
+    if (length(tab) == 0L || max(tab) <= 1L) {
+      xtrain <- prep_predictors(xtrain)
+      return(list(fit = NULL, y = yy, tr_leaf = rep(1L, length(yy)), xref = xtrain))
+    }
+    top_levs <- names(tab)[seq_len(min(length(tab), 19L))]
+    mapped <- ifelse(is.na(ch) | ch %in% top_levs, ch, ".flexsynth_other")
+    resp_fit <- factor(mapped, levels = c(top_levs, ".flexsynth_other"))
+  }
   n_cls <- if (method == "class") {
     if (is.factor(resp_fit)) nlevels(resp_fit)
     else length(unique(resp_fit[!is.na(resp_fit)]))
   } else 0L
-  max_lv <- if (method == "class" && n_cls >= 3L) 16L else 64L
+  max_lv <- if (method == "class" && n_cls >= 3L) 12L else 64L
   xtrain <- prep_predictors(xtrain, max_levels = max_lv)
   ctrl_args <- utils::modifyList(list(minbucket = 5L, cp = 1e-4), control$cart)
   df <- data.frame(.y = resp_fit, xtrain, check.names = FALSE)
