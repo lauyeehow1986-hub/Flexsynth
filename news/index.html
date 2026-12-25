@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">flexsynth</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -45,9 +45,22 @@
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Changelog</h1>
-      <small>Source: <a href="https://github.com/lauyeehow1986-hub/Flexsynth/blob/v0.5.2/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
+      <small>Source: <a href="https://github.com/lauyeehow1986-hub/Flexsynth/blob/v0.5.3/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.5.3" id="flexsynth-053">flexsynth 0.5.3<a class="anchor" aria-label="anchor" href="#flexsynth-053"></a></h2>
+<div class="section level3">
+<h3 id="bug-fixes-0-5-3">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-0-5-3"></a></h3>
+<p>Hardening patches from the Round 4 1,000-dataset open-source validation sweep (<code>996/1,000</code> passed, <code>2</code> warnings, <code>2</code> failures on <code>v0.5.2</code>; Round 3 passed <code>1,000/1,000</code>):</p>
+<ul><li>
+<strong><code>ctree_fit()</code> (<code>R/methods.R</code>):</strong> Drops unused factor levels (<code>droplevels(x)</code>) before calling <code><a href="https://rdrr.io/pkg/partykit/man/ctree.html" class="external-link">partykit::ctree()</a></code> so <code>model$xref</code> matches the levels kept in <code>fit$data</code>, eliminating <code>factor ... has new levels</code> errors when <code>proper = TRUE</code> bootstrap resampling omits a rare level.</li>
+<li>
+<strong><code>norm_fit()</code> / <code>norm_continuous()</code> / <code>pmm_fit()</code> / <code>pmm_draw()</code> (<code>R/methods.R</code>):</strong> Filters to finite rows (<code>finite_rows()</code>) across numeric targets and predictors and clamps non-finite/negative residual variance <code>s2</code> to <code>0</code>, preventing <code><a href="https://rdrr.io/r/base/qr.html" class="external-link">qr()</a></code> <code>NA/NaN/Inf in foreign function call</code> errors and <code><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm()</a></code> <code>NAs produced</code> warnings when data contains <code>Inf</code>/<code>-Inf</code>.</li>
+<li>
+<strong><code>dp_infer_domain()</code> / <code>dp_decode()</code> (<code>R/dp-domain.R</code>):</strong> Bounds integer-type detection and <code>storage.mode(val) &lt;- "integer"</code> coercion to the 32-bit signed integer range (<code>abs(x) &lt;= .Machine$integer.max</code>), preventing <code>NAs introduced by coercion to integer range</code> warnings and silent <code>NA</code> corruption on large integer-valued doubles (e.g., timestamp/ID integers).</li>
+</ul></div>
+</div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.5.2" id="flexsynth-052">flexsynth 0.5.2<a class="anchor" aria-label="anchor" href="#flexsynth-052"></a></h2>
 <div class="section level3">
