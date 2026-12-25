@@ -1,3 +1,13 @@
+# flexsynth 0.5.3
+
+## Bug fixes
+
+Hardening patches from the Round 4 1,000-dataset open-source validation sweep (`996/1,000` passed, `2` warnings, `2` failures on `v0.5.2`; Round 3 passed `1,000/1,000`):
+
+* **`ctree_fit()` (`R/methods.R`):** Drops unused factor levels (`droplevels(x)`) before calling `partykit::ctree()` so `model$xref` matches the levels kept in `fit$data`, eliminating `factor ... has new levels` errors when `proper = TRUE` bootstrap resampling omits a rare level.
+* **`norm_fit()` / `norm_continuous()` / `pmm_fit()` / `pmm_draw()` (`R/methods.R`):** Filters to finite rows (`finite_rows()`) across numeric targets and predictors and clamps non-finite/negative residual variance `s2` to `0`, preventing `qr()` `NA/NaN/Inf in foreign function call` errors and `rnorm()` `NAs produced` warnings when data contains `Inf`/`-Inf`.
+* **`dp_infer_domain()` / `dp_decode()` (`R/dp-domain.R`):** Bounds integer-type detection and `storage.mode(val) <- "integer"` coercion to the 32-bit signed integer range (`abs(x) <= .Machine$integer.max`), preventing `NAs introduced by coercion to integer range` warnings and silent `NA` corruption on large integer-valued doubles (e.g., timestamp/ID integers).
+
 # flexsynth 0.5.2
 
 ## Bug fixes

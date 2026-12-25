@@ -141,7 +141,9 @@ dp_domain_column <- function(v, nbin, bound = NULL, levels = NULL) {
     list(kind = "temporal", spec = spec, lo = lo, hi = hi,
          edges = edges, nbin = length(edges) - 1L, derived = derived)
   } else if (is.numeric(v) && !is.object(v)) {
-    is_int <- is.integer(v) || all(v == round(v), na.rm = TRUE)
+    vf <- v[!is.na(v)]
+    is_int <- is.integer(v) || (length(vf) > 0L &&
+      all(is.finite(vf) & vf == round(vf) & abs(vf) <= .Machine$integer.max))
     if (!is.null(bound)) {
       lo <- bound[1L]; hi <- bound[2L]; derived <- FALSE
     } else {
@@ -301,7 +303,10 @@ dp_decode <- function(col_dom, codes) {
     if (col_dom$is_integer) {
       val <- round(val)
       val <- pmin(pmax(val, round(col_dom$lo)), round(col_dom$hi))
-      storage.mode(val) <- "integer"
+      if (is.finite(col_dom$lo) && is.finite(col_dom$hi) &&
+          col_dom$lo >= -.Machine$integer.max && col_dom$hi <= .Machine$integer.max) {
+        storage.mode(val) <- "integer"
+      }
     }
     val
   } else if (col_dom$kind == "logical") {

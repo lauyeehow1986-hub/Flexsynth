@@ -328,6 +328,10 @@ ctree_fit <- function(y, x, control) {
   # partykit::ctree enforces a 30-level ceiling on unordered splits; collapse
   # high-cardinality unordered predictors via max_levels = 16L before fitting.
   x <- prep_predictors(x, max_levels = 16L)
+  # partykit::ctree() drops unused factor levels from fit$data internally;
+  # align xref to the observed levels here so predict.party() never rejects
+  # a level that was dropped during proper = TRUE bootstrap resampling.
+  x <- droplevels(x)
   # partykit::ctree needs a factor/numeric response; a bare character (or
   # logical) column trips ".y2infl: unknown response class". Coerce for the fit
   # only -- draws still sample the original values held in `yy`.
@@ -397,6 +401,16 @@ prune_linear_predictors <- function(xp, cc, drop_unused_levels = FALSE) {
   out
 }
 
+# Rows where every numeric column is finite and every other column is non-NA.
+finite_rows <- function(df) {
+  ok <- rep(TRUE, nrow(df))
+  for (col in df) {
+    if (is.numeric(col)) ok <- ok & is.finite(col)
+    else ok <- ok & !is.na(col)
+  }
+  ok
+}
+
 # Fit a linear model of a numeric y on predictors, keeping what the draw needs
 # to add either Gaussian residual noise (norm) or a rank map (normrank).
 norm_fit <- function(y, x, control) {
@@ -404,29 +418,43 @@ norm_fit <- function(y, x, control) {
     stop("method = \"norm\" needs a numeric target.", call. = FALSE)
   }
   x_all <- prep_predictors(x)
-  cc <- stats::complete.cases(data.frame(.y = y, x_all, check.names = FALSE))
-  if (!any(cc))
-    stop("method = \"norm\": no complete cases to fit on.", call. = FALSE)
+  cc <- finite_rows(data.frame(.y = y, x_all, check.names = FALSE))
+  if (!any(cc)) {
+    if (!any(is.finite(y)))
+      stop("method = \"norm\": no finite complete cases to fit on.", call. = FALSE)
+    yfin <- y[is.finite(y)]
+    return(list(mt = stats::terms(stats::as.formula(".y ~ 1"),
+                                  data = data.frame(.y = yfin[1L])),
+                beta = mean(yfin),
+                s2 = if (length(yfin) > 1L) stats::var(yfin) else 0,
+                df = max(length(yfin) - 1L, 1L),
+                R = matrix(1, 1L, 1L), full_rank = FALSE,
+                xref = x_all[, character(0), drop = FALSE],
+                y = y, rng = range(yfin), as_int = is.integer(y)))
+  }
   x  <- prune_linear_predictors(x_all, cc, drop_unused_levels = FALSE)
   df <- data.frame(.y = y, x, check.names = FALSE)
   mt <- if (ncol(x)) stats::terms(stats::as.formula(".y ~ ."), data = df)
         else          stats::terms(stats::as.formula(".y ~ 1"), data = df)
-  # Fit on complete cases only: model.matrix() drops NA rows, so the response
-  # must be subset to match or qr.coef() fails on a length mismatch. Draws still
-  # use the model on synthetic (NA-free) predictors; the clamp range and the
-  # rank map use the observed (non-NA) target.
+  # Fit on finite complete cases only: model.matrix() drops NA rows, so the
+  # response must be subset to match or qr.coef() fails on a length mismatch,
+  # and Inf/NaN crash qr().
   Xc   <- if (ncol(x)) stats::model.matrix(mt, df[cc, , drop = FALSE])
           else         matrix(1, nrow = sum(cc), ncol = 1L)
   yc   <- y[cc]
   qrX  <- qr(Xc)
   beta <- qr.coef(qrX, yc)
-  beta[is.na(beta)] <- 0
+  beta[!is.finite(beta)] <- 0
   resid  <- as.vector(yc - Xc %*% beta)
   dfres  <- max(nrow(Xc) - qrX$rank, 1L)
   s2     <- sum(resid^2) / dfres
+  if (!is.finite(s2) || s2 < 0) s2 <- 0
+  yfin <- y[is.finite(y)]
   list(mt = mt, beta = beta, s2 = s2, df = dfres,
        R = qr.R(qrX), full_rank = qrX$rank == ncol(Xc),
-       xref = x, y = y, rng = range(y, na.rm = TRUE), as_int = is.integer(y))
+       xref = x, y = y,
+       rng = if (length(yfin)) range(yfin) else c(0, 0),
+       as_int = is.integer(y))
 }
 
 # Continuous prediction mu + noise; `proper` also draws (sigma^2, beta) from the
@@ -435,20 +463,19 @@ norm_continuous <- function(model, x, control) {
   x    <- prep_predictors(x[, names(model$xref), drop = FALSE],
                           levels_from = model$xref)
   beta <- model$beta; s2 <- model$s2
-  if (isTRUE(control$proper) && model$full_rank) {
+  if (isTRUE(control$proper) && model$full_rank && is.finite(s2) && s2 > 0) {
     s2   <- model$s2 * model$df / stats::rchisq(1L, model$df)
     Rinv <- backsolve(model$R, diag(length(beta)))
     beta <- beta + sqrt(s2) * as.vector(Rinv %*% stats::rnorm(length(beta)))
   }
-  # Predict only on rows whose predictors are all present; a synthetic predictor
-  # can be NA (its own missingness was preserved upstream), and model.matrix()
-  # would silently drop those rows, breaking the length. Missing predictors give
-  # a missing prediction rather than a crash.
+  if (!is.finite(s2) || s2 < 0) s2 <- 0
+  # Predict only on rows whose predictors are all present and finite; missing or
+  # non-finite predictors give a missing prediction rather than a crash.
   out <- rep(NA_real_, nrow(x))
   if (!ncol(x)) {
     return(rep(beta[1L], nrow(x)) + stats::rnorm(nrow(x), 0, sqrt(s2)))
   }
-  cc  <- stats::complete.cases(x)
+  cc  <- finite_rows(x)
   if (any(cc)) {
     Xs <- stats::model.matrix(model$mt,
                               data.frame(.y = 0, x[cc, , drop = FALSE],
@@ -490,7 +517,7 @@ pmm_fit <- function(y, x, control) {
   xp <- prep_predictors(x[, names(base$xref), drop = FALSE],
                         levels_from = base$xref)
   df <- data.frame(.y = y, xp, check.names = FALSE)
-  cc <- stats::complete.cases(df)
+  cc <- finite_rows(df)
   Xc <- if (ncol(xp)) stats::model.matrix(base$mt, df[cc, , drop = FALSE])
         else          matrix(1, nrow = sum(cc), ncol = 1L)
   base$mu_train <- as.vector(Xc %*% base$beta)
@@ -501,13 +528,13 @@ pmm_draw <- function(model, x, n, control) {
   xs   <- prep_predictors(x[, names(model$xref), drop = FALSE],
                           levels_from = model$xref)
   beta <- model$beta
-  if (isTRUE(control$proper) && model$full_rank) {
+  if (isTRUE(control$proper) && model$full_rank && is.finite(model$s2) && model$s2 > 0) {
     s2   <- model$s2 * model$df / stats::rchisq(1L, model$df)
     Rinv <- backsolve(model$R, diag(length(beta)))
     beta <- beta + sqrt(s2) * as.vector(Rinv %*% stats::rnorm(length(beta)))
   }
   out <- model$y[rep(NA_integer_, nrow(xs))]
-  cc  <- if (ncol(xs)) stats::complete.cases(xs) else rep(TRUE, nrow(xs))
+  cc  <- if (ncol(xs)) finite_rows(xs) else rep(TRUE, nrow(xs))
   if (any(cc)) {
     Xs <- if (ncol(xs))
       stats::model.matrix(model$mt, data.frame(.y = 0, xs[cc, , drop = FALSE],
