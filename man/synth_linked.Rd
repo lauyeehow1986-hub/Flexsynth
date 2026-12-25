@@ -5,7 +5,7 @@
 \title{Jointly synthesise multiple linked nested / longitudinal tables}
 \usage{
 synth_linked(
-  tables,
+  tables = NULL,
   structures = NULL,
   keys = NULL,
   method = "cart",
@@ -19,7 +19,9 @@ synth_linked(
 )
 }
 \arguments{
-\item{tables}{Named list of input \code{data.frame}s (one per table).}
+\item{tables}{Named list of input \code{data.frame}s (one per table), or a
+\code{\link[=rel_schema]{rel_schema()}} object when \code{schema} is omitted. Optional when \code{schema} is
+supplied directly.}
 
 \item{structures}{Named list of one-sided formulas, one per table, giving
 each table's nesting hierarchy (e.g. \code{~ id / admission_id}). Optional when

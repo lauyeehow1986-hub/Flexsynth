@@ -26,6 +26,7 @@ as differentially private.
 \seealso{
 Useful links:
 \itemize{
+  \item \url{https://lauyeehow1986-hub.github.io/Flexsynth/}
   \item \url{https://github.com/lauyeehow1986-hub/Flexsynth}
   \item Report bugs at \url{https://github.com/lauyeehow1986-hub/Flexsynth/issues}
 }

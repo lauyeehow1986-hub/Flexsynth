@@ -1,0 +1,15 @@
+[project]
+name = "flexsynth-relational-lab"
+version = "0.4.0"
+description = "FastMCP stdio server for flexsynth Star/Fan synthesis-order auditing, diagnose_relational(), stepwise PASV benchmarking, and CRAN testthat execution."
+requires-python = ">=3.10"
+dependencies = [
+    "fastmcp>=2.0.0",
+]
+
+[tool.uv]
+package = false
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

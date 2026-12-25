@@ -341,9 +341,10 @@ synth_child_table <- function(tname, child_real, parent_real, parent_syn,
   sk <- key_string(parent_syn, parent_pk)
   unit_first <- which(!duplicated(sk))
   n_units <- length(unit_first)
+  has_seq_sib <- any(grepl("^\\.\\.sib_", parent_attr))
   draw <- if (has_bridge_cnt) {
     as.integer(pmax(0L, round(parent_syn[[cnt_col]][unit_first])))
-  } else if (identical(control$count_model, "conditional") &&
+  } else if ((identical(control$count_model, "conditional") || has_seq_sib) &&
              length(parent_attr) && requireNamespace("rpart", quietly = TRUE)) {
     p_u_real <- parent_real[match(pk_real, key_string(parent_real, parent_pk)), parent_attr, drop = FALSE]
     p_u_syn  <- parent_syn[unit_first, parent_attr, drop = FALSE]
@@ -574,7 +575,7 @@ synth_linked_once <- function(tables, hierarchy, method, control) {
   tables_work <- tables
   bridge_mode <- hierarchy$sibling_bridge %||% "none"
   helper_cols <- stats::setNames(vector("list", length(hierarchy$names)), hierarchy$names)
-  if (!identical(bridge_mode, "none")) {
+  if (!identical(bridge_mode, "none") && !identical(bridge_mode, "sequential")) {
     for (p in hierarchy$order) {
       if (identical(roles[[p]], "lookup")) next
       children <- hierarchy$names[!is.na(hierarchy$parent) & hierarchy$parent == p]
@@ -591,6 +592,22 @@ synth_linked_once <- function(tables, hierarchy, method, control) {
           tables_work[[p]][[lnm]] <- sm$lat
           helper_cols[[p]] <- c(helper_cols[[p]], cnm, lnm)
         }
+      }
+    }
+  }
+
+  # Sequential sibling-summary conditioning (bridge_mode == "sequential"):
+  # after each spoke in a hub's sibling_order (except the last), extract
+  # compact parent-level ..sib_* summaries and append them to both real &
+  # synthetic parent conditioning frames. All ..sib_* columns are stripped
+  # before returning.
+  use_seq_sib <- identical(bridge_mode, "sequential") &&
+    !is.null(hierarchy$sibling_plans) && length(hierarchy$sibling_plans) > 0L
+  hub_of_spoke <- list()
+  if (use_seq_sib) {
+    for (hub_nm in names(hierarchy$sibling_plans)) {
+      for (sp_nm in hierarchy$sibling_plans[[hub_nm]]$sibling_order) {
+        hub_of_spoke[[sp_nm]] <- hub_nm
       }
     }
   }
@@ -649,15 +666,53 @@ synth_linked_once <- function(tables, hierarchy, method, control) {
         method        = method,
         control       = control
       )
-      if (length(helper_cols[[t]])) {
-        # Ensure child keeps its own helpers until its own children are generated
+      if (use_seq_sib && !is.null(hub_of_spoke[[t]])) {
+        hub_nm <- hub_of_spoke[[t]]
+        plan <- hierarchy$sibling_plans[[hub_nm]]
+        pos <- match(t, plan$sibling_order)
+        if (!is.na(pos) && pos < length(plan$sibling_order) &&
+            length(hierarchy$fk[[t]]) == 1L && length(parent_pk_map[[t]]) == 1L) {
+          sib_fk <- list(
+            child = t,
+            fk = hierarchy$fk[[t]][1L],
+            parent = hub_nm,
+            pk = parent_pk_map[[t]][1L]
+          )
+          all_fks_t <- unique(unlist(c(
+            hierarchy$fk[[t]],
+            lapply(sec_fks_map[[t]], `[[`, "fk"),
+            lapply(dia_fks_map[[t]], `[[`, "fk")
+          )))
+          sib_ctrl <- hierarchy$sibling_ctrl %||% sibling_control()
+          real_summ <- .extract_sibling_summaries(
+            parent_df = tables_work[[hub_nm]],
+            child_df = tables[[t]],
+            fk = sib_fk,
+            child_pk = hierarchy$keys[[t]],
+            all_child_fks = all_fks_t,
+            control = sib_ctrl,
+            spec = NULL
+          )
+          syn_summ <- .extract_sibling_summaries(
+            parent_df = syn[[hub_nm]],
+            child_df = syn[[t]],
+            fk = sib_fk,
+            child_pk = hierarchy$keys[[t]],
+            all_child_fks = all_fks_t,
+            control = sib_ctrl,
+            spec = real_summ$spec
+          )
+          tables_work[[hub_nm]] <- cbind(tables_work[[hub_nm]], real_summ$summary_df)
+          syn[[hub_nm]] <- cbind(syn[[hub_nm]], syn_summ$summary_df)
+          helper_cols[[hub_nm]] <- c(helper_cols[[hub_nm]], names(real_summ$summary_df))
+        }
       }
     }
   }
 
-  # Strip transient .cnt_ / .lat_ helper columns from all tables
+  # Strip transient .cnt_ / .lat_ / ..sib_* helper columns from all tables
   for (t in hierarchy$names) {
-    if (length(helper_cols[[t]])) {
+    if (length(helper_cols[[t]]) || any(!(names(syn[[t]]) %in% names(tables[[t]])))) {
       syn[[t]] <- syn[[t]][names(tables[[t]])]
     }
   }

@@ -1,0 +1,413 @@
+---
+title: "Relational Schema Optimization, Stepwise Diagnostics, and Synthesis-Order Auditing"
+author: "flexsynth authors"
+date: "`r Sys.Date()`"
+output:
+  litedown::html_format:
+    meta:
+      css: ["@default", "@prism-xcode"]
+    options:
+      toc: true
+      number_sections: true
+      embed_resources: true
+vignette: >
+  %\VignetteEngine{litedown::vignette}
+  %\VignetteIndexEntry{Relational Schema Optimization, Stepwise Diagnostics, and Synthesis-Order Auditing}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, setup, include = FALSE}
+has_rpart  <- requireNamespace("rpart", quietly = TRUE)
+has_ranger <- requireNamespace("ranger", quietly = TRUE)
+run_long   <- identical(Sys.getenv("NOT_CRAN"), "true")
+
+synth_method <- if (has_rpart) "cart" else "sample"
+clf_backend  <- if (has_ranger) "ranger" else if (has_rpart) "rpart" else "glm"
+
+litedown::reactor(
+  echo       = TRUE,
+  comment    = "#>",
+  collapse   = TRUE,
+  fig.width  = 8,
+  fig.height = 6,
+  fig.align  = "center"
+)
+```
+
+## Why Synthesis Order and Multi-Table Diagnostics Matter
+
+Parent-first topological generation guarantees referential integrity (zero
+orphan foreign keys) by construction, yet **topological sort orders are rarely
+unique**. In clinical and enterprise databases that combine Star, Fan, and
+Diamond substructures, three subtle failure modes emerge when tables and
+foreign keys are synthesized in an arbitrary order:
+
+1. **Cardinality Driver Misassignment (Star $D_1, \dots, D_k \rightarrow F$):**
+   Choosing a low-row lookup table (such as `dim_icd`) as the cardinality
+   driver instead of the core entity (`dim_patient`) distorts per-patient
+   encounter counts and downstream longitudinal totals.
+2. **Secondary Foreign-Key Order Sensitivity (Star FK Coupling):**
+   Cross-dimension associations mediated through the fact table depend on the
+   sequential order in which secondary foreign keys are sampled.
+3. **Sibling-Spoke Chasm Trap (Fan $H \rightarrow S_1, \dots, S_k$):**
+   Synthesizing sibling spokes conditionally independently given only the hub's
+   baseline columns breaks cross-spoke covariance.
+
+This vignette demonstrates the complete `flexsynth` relational workflow on a
+6-table clinical **Star + Fan + Diamond** schema using:
+
+- `rel_optimize_schema()`
+- `synth_linked_auto()`
+- `diagnose_relational()` + `plot()`
+- `diagnose_stepwise()` + `plot()`
+- `compare_orders()` + `plot()`
+
+---
+
+## 1. Building a Clinical Star + Fan + Diamond Schema
+
+```text
+  dim_hospital (lookup) ──┐
+                          ▼
+  dim_icd (lookup) ──► fact_admission (fact) ──► fact_claim_line (fact)
+                          ▲                            ▲
+                          │   (Coherent Diamond)       │
+  dim_patient (entity) ───┴────────────────────────────┘
+        │
+        └──► fact_outpatient_rx (fact)   [Fan sibling spoke of fact_admission]
+```
+
+```{r, build-clinical-schema}
+library(flexsynth)
+
+build_clinical_db <- function(n_patients = 150L, seed = 2026L) {
+  set.seed(seed)
+
+  latent_severe <- stats::rbinom(n_patients, 1L, prob = 0.45)
+  peds_flag     <- stats::rbinom(n_patients, 1L, prob = 0.30) == 1L
+
+  dim_patient <- data.frame(
+    patient_id = seq_len(n_patients),
+    peds_flag  = peds_flag,
+    age        = ifelse(
+      peds_flag,
+      sample(1:16, n_patients, replace = TRUE),
+      sample(35:84, n_patients, replace = TRUE)
+    ),
+    sex        = sample(c("F", "M"), n_patients, replace = TRUE),
+    stringsAsFactors = FALSE
+  )
+
+  dim_icd <- data.frame(
+    icd_code        = c("Q21.0", "Q21.1", "I21.0", "I25.1", "E11.9", "J44.1"),
+    chapter         = c("peds", "peds", "cardiac", "cardiac", "endo", "resp"),
+    severity_weight = c(1.6, 1.4, 2.2, 1.8, 1.0, 1.3),
+    stringsAsFactors = FALSE
+  )
+
+  dim_hospital <- data.frame(
+    hosp_id = c("H_TERT_1", "H_TERT_2", "H_COMM_1", "H_COMM_2"),
+    tier    = c("tertiary", "tertiary", "community", "community"),
+    region  = c("central", "east", "west", "north"),
+    stringsAsFactors = FALSE
+  )
+
+  n_adm_per_p <- ifelse(
+    latent_severe == 1L,
+    stats::rpois(n_patients, lambda = 2.6) + 1L,
+    stats::rbinom(n_patients, size = 2L, prob = 0.35)
+  )
+  adm_pid    <- rep(dim_patient$patient_id, times = n_adm_per_p)
+  n_adm      <- length(adm_pid)
+  adm_peds   <- dim_patient$peds_flag[adm_pid]
+  adm_severe <- latent_severe[adm_pid]
+
+  adm_icd <- ifelse(
+    adm_peds,
+    sample(c("Q21.0", "Q21.1"), n_adm, replace = TRUE),
+    ifelse(
+      adm_severe == 1L,
+      sample(c("I21.0", "I25.1"), n_adm, replace = TRUE),
+      sample(c("E11.9", "J44.1"), n_adm, replace = TRUE)
+    )
+  )
+  adm_hosp <- ifelse(
+    adm_peds | adm_severe == 1L,
+    sample(c("H_TERT_1", "H_TERT_2"), n_adm, replace = TRUE),
+    sample(c("H_COMM_1", "H_COMM_2"), n_adm, replace = TRUE)
+  )
+  admit_date <- as.Date("2025-01-01") + sample(0:330, n_adm, replace = TRUE)
+  los_days   <- pmax(1L, as.integer(round(
+    ifelse(adm_severe == 1L, 6.5, 2.0) +
+      ifelse(adm_peds, -1.0, 0.8) +
+      stats::rnorm(n_adm, 0, 1.2)
+  )))
+
+  fact_admission <- data.frame(
+    admission_id   = seq_len(n_adm),
+    patient_id     = adm_pid,
+    icd_code       = adm_icd,
+    hosp_id        = adm_hosp,
+    admit_date     = admit_date,
+    discharge_date = admit_date + los_days,
+    los_days       = los_days,
+    acuity_score   = round(ifelse(adm_severe == 1L, 78, 28) + stats::rnorm(n_adm, 0, 8), 1),
+    stringsAsFactors = FALSE
+  )
+
+  n_rx_per_p <- ifelse(
+    latent_severe == 1L,
+    stats::rpois(n_patients, lambda = 3.2) + 1L,
+    stats::rbinom(n_patients, size = 1L, prob = 0.50)
+  )
+  rx_pid <- rep(dim_patient$patient_id, times = n_rx_per_p)
+  n_rx   <- length(rx_pid)
+  rx_sev <- latent_severe[rx_pid]
+
+  fact_outpatient_rx <- data.frame(
+    rx_id        = seq_len(n_rx),
+    patient_id   = rx_pid,
+    drug_class   = ifelse(
+      rx_sev == 1L,
+      sample(c("anticoag", "beta_blocker"), n_rx, replace = TRUE),
+      sample(c("statin", "metformin"), n_rx, replace = TRUE)
+    ),
+    monthly_cost = round(ifelse(rx_sev == 1L, 340, 55) + stats::rnorm(n_rx, 0, 20), 2),
+    adherence    = round(stats::rbeta(n_rx, shape1 = ifelse(rx_sev == 1L, 5, 3), shape2 = 2), 3),
+    stringsAsFactors = FALSE
+  )
+
+  n_clm_per_adm <- stats::rpois(n_adm, lambda = 1.4) + 1L
+  clm_adm_idx   <- rep(seq_len(n_adm), times = n_clm_per_adm)
+  n_clm         <- length(clm_adm_idx)
+  clm_sev       <- adm_severe[clm_adm_idx]
+  raw_oop       <- round(exp(stats::rnorm(n_clm, mean = ifelse(clm_sev == 1L, 6.2, 4.5), sd = 0.7)), 2)
+  raw_oop[stats::runif(n_clm) < ifelse(clm_sev == 1L, 0.22, 0.08)] <- NA_real_
+
+  fact_claim_line <- data.frame(
+    claim_id      = seq_len(n_clm),
+    admission_id  = fact_admission$admission_id[clm_adm_idx],
+    patient_id    = fact_admission$patient_id[clm_adm_idx],
+    revenue_code  = ifelse(
+      clm_sev == 1L,
+      sample(c("ICU", "SURG", "PROC"), n_clm, replace = TRUE),
+      sample(c("WARD", "LAB", "PHARM"), n_clm, replace = TRUE)
+    ),
+    billed_amount = round(exp(stats::rnorm(n_clm, mean = ifelse(clm_sev == 1L, 8.5, 6.8), sd = 0.65)), 2),
+    out_of_pocket = raw_oop,
+    stringsAsFactors = FALSE
+  )
+
+  list(
+    dim_patient        = dim_patient,
+    dim_icd            = dim_icd,
+    dim_hospital       = dim_hospital,
+    fact_admission     = fact_admission,
+    fact_outpatient_rx = fact_outpatient_rx,
+    fact_claim_line    = fact_claim_line
+  )
+}
+
+tabs <- build_clinical_db(n_patients = 150L, seed = 2026L)
+vapply(tabs, nrow, integer(1L))
+```
+
+```{r, raw-schema}
+raw_schema <- rel_schema(
+  tables = tabs,
+  roles = list(
+    dim_patient        = "entity",
+    dim_icd            = "lookup",
+    dim_hospital       = "lookup",
+    fact_admission     = "fact",
+    fact_outpatient_rx = "fact",
+    fact_claim_line    = "fact"
+  ),
+  pk = list(
+    dim_patient        = "patient_id",
+    dim_icd            = "icd_code",
+    dim_hospital       = "hosp_id",
+    fact_admission     = "admission_id",
+    fact_outpatient_rx = "rx_id",
+    fact_claim_line    = "claim_id"
+  ),
+  fks = list(
+    rel_fk("fact_admission", "icd_code", "dim_icd", "icd_code"),
+    rel_fk("fact_admission", "hosp_id", "dim_hospital", "hosp_id"),
+    rel_fk("fact_admission", "patient_id", "dim_patient", "patient_id"),
+    rel_fk("fact_outpatient_rx", "patient_id", "dim_patient", "patient_id"),
+    rel_fk("fact_claim_line", "admission_id", "fact_admission", "admission_id"),
+    rel_fk("fact_claim_line", "patient_id", "dim_patient", "patient_id",
+           coherent_via = "fact_admission")
+  ),
+  auto_driver    = FALSE,
+  fk_order       = "schema",
+  sibling_bridge = "none"
+)
+
+raw_schema
+```
+
+---
+
+## 2. Optimizing the Schema with `rel_optimize_schema()`
+
+```{r, optimize-schema}
+opt_schema <- rel_optimize_schema(
+  raw_schema,
+  auto_driver    = TRUE,
+  fk_order       = "cmi",
+  sibling_bridge = "sequential",
+  sibling_order  = "auto_cmi",
+  sibling_ctrl   = sibling_control(
+    max_summary_cols = 8L,
+    numeric_stats    = c("mean", "max"),
+    include_mode     = TRUE
+  ),
+  cmi_alpha      = 0.6
+)
+
+opt_schema
+```
+
+```{r, inspect-scores}
+opt_schema$driver_scores$fact_admission[, c(
+  "fk", "parent", "parent_role", "score_degree_nmi",
+  "score_attr_nmi", "driver_score", "selected_driver"
+)]
+
+opt_schema$driver_scores$fact_claim_line[, c(
+  "fk", "parent", "coherent_derived", "driver_score", "selected_driver"
+)]
+
+opt_schema$cmi_traces$fact_admission
+opt_schema$sibling_plans$dim_patient$cmi_trace
+```
+
+---
+
+## 3. One-Call Synthesis with `synth_linked_auto()`
+
+```{r, synth-auto}
+res_raw <- synth_linked(raw_schema, m = 2L, method = synth_method, seed = 101L)
+
+res_opt <- synth_linked_auto(
+  raw_schema,
+  m              = 2L,
+  method         = synth_method,
+  sibling_bridge = "sequential",
+  fk_order       = "cmi",
+  verify_linkage = TRUE,
+  seed           = 101L
+)
+
+res_opt$linkage_ok
+
+syn1 <- as.list(res_opt)[[1L]]
+identical(names(syn1$dim_patient), names(tabs$dim_patient))
+
+clm_check <- merge(
+  syn1$fact_claim_line[, c("claim_id", "admission_id", "patient_id")],
+  syn1$fact_admission[, c("admission_id", "patient_id")],
+  by = "admission_id",
+  suffixes = c("_claim", "_adm")
+)
+mean(clm_check$patient_id_claim == clm_check$patient_id_adm)
+```
+
+```{r, fan-coupling-check}
+spoke_degree_cor <- function(db) {
+  pk <- db$dim_patient$patient_id
+  d_adm <- tabulate(match(db$fact_admission$patient_id, pk), nbins = length(pk))
+  d_rx  <- tabulate(match(db$fact_outpatient_rx$patient_id, pk), nbins = length(pk))
+  stats::cor(d_adm, d_rx)
+}
+
+c(
+  real     = round(spoke_degree_cor(tabs), 3),
+  raw_none = round(spoke_degree_cor(as.list(res_raw)[[1L]]), 3),
+  opt_seq  = round(spoke_degree_cor(as.list(res_opt)[[1L]]), 3)
+)
+```
+
+---
+
+## 4. Four-Layer Relational Audit with `diagnose_relational()`
+
+```{r, diagnose-relational}
+n_null_use <- if (run_long) 50L else 15L
+
+diag_opt <- diagnose_relational(
+  real        = opt_schema,
+  syn         = res_opt,
+  auto_oracle = TRUE,
+  classifier  = clf_backend,
+  n_null      = n_null_use,
+  null_mode   = "permutation",
+  k_folds     = 3L,
+  max_hops    = 2L,
+  seed        = 2026L
+)
+
+print(diag_opt, digits = 3L)
+```
+
+```{r, plot-diagnose-relational, fig.alt = "Four-panel base-R relational diagnostic dashboard showing null-calibrated per-table fidelity heatmap, FK CardinalityShapeSimilarity bar chart, C2ST-Agg parent-only versus aggregated AUC contrast, and oracle-parent versus synthetic-parent stacked error propagation decomposition."}
+plot(diag_opt, which = "all")
+```
+
+### Decision Thresholds for Interpreting `diagnose_relational()`
+
+| Diagnostic Layer | Primary Metrics | Healthy Range | Action Threshold | Remediation Lever |
+| :--- | :--- | :--- | :--- | :--- |
+| **1. Null-Calibrated Per-Table** | `calibrated_utility`, `pmse_ratio`, `c2st_auc`, `c2st_p_perm` | `calibrated_utility >= 0.85`; `pmse_ratio < 3` | `< 0.75` or `pmse_ratio > 10` | Upgrade conditional learner or tune intra-table column order. |
+| **2. CardinalityShapeSimilarity** | `cardinality_shape_similarity`, `zero_child_abs_diff`, `orphan_rate_syn` | `>= 0.85`; `zero_child_abs_diff < 0.05`; `0` orphans | `< 0.70` or `zero_child_abs_diff > 0.10` | Audit `score_driver_fks()` and zero-inflated parent predictors. |
+| **3. C2ST-Agg (Multi-Hop)** | `c2st_agg_auc`, `parent_only_auc`, `delta_agg_auc` | `c2st_agg_auc <= 0.60`; `delta_agg_auc <= 0.05` | `delta_agg_auc > 0.10` & `p_perm < 0.05` | Enable `sibling_bridge = "sequential"` and `fk_order = "cmi"`. |
+| **4. Error Propagation** | `e_oracle_composite`, `e_prop_composite`, `propagation_share` ($\rho_{\mathrm{prop}}$), `amplification_factor` | `e_total_composite < 0.05` (`HEALTHY`) | $\rho_{\mathrm{prop}} < 0.35$: `CHILD_MODEL_BOTTLENECK`<br>$\rho_{\mathrm{prop}} > 0.65$: `UPSTREAM_PROPAGATION` | Fix child learner for child bottlenecks; fix parent first for upstream propagation. |
+
+---
+
+## 5. Stepwise Table Addition & PASV Drag with `diagnose_stepwise()`
+
+```{r, diagnose-stepwise}
+step_diag <- diagnose_stepwise(
+  opt_schema,
+  m            = if (run_long) 3L else 1L,
+  method       = synth_method,
+  compute_pasv = TRUE,
+  n_perm       = if (run_long) 12L else 6L,
+  seed         = 2026L
+)
+
+print(step_diag, digits = 3L)
+```
+
+```{r, plot-stepwise, fig.alt = "Two-panel base-R plot displaying the stepwise prefix table-addition utility trajectory and DAG-admissible Priority-Aware Shapley Value per-table drag."}
+plot(step_diag)
+```
+
+---
+
+## 6. Auditing Topological Order Sensitivity with `compare_orders()`
+
+```{r, compare-orders}
+ord_cmp <- compare_orders(
+  opt_schema,
+  max_orders = if (run_long) 12L else 4L,
+  m          = if (run_long) 3L else 1L,
+  method     = synth_method,
+  seed       = 2026L
+)
+
+print(ord_cmp, digits = 4L)
+```
+
+```{r, plot-compare-orders, fig.alt = "Horizontal bar chart comparing cumulative joined relational utility across candidate topological synthesis orders alongside the Order-Sensitivity Variance Index."}
+plot(ord_cmp)
+```
+
+### Interpreting `compare_orders()`
+
+- **$\mathrm{OSVI} \le 0.05$ (`ROBUST`):** Keep `opt_schema$topo_order`.
+- **$0.05 < \mathrm{OSVI} \le 0.10$ (`MODERATE_SENSITIVITY`):** Adopt `ord_cmp$recommended_order` ($\pi^*$) and validate with `m >= 5`.
+- **$\mathrm{OSVI} > 0.10$ (`HIGH_ORDER_SENSITIVITY`):** Ensure `auto_driver = TRUE`, `fk_order = "cmi"`, and `sibling_bridge = "sequential"` are active, then inspect `diagnose_relational()$error_propagation`.

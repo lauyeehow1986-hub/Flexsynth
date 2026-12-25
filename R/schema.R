@@ -42,7 +42,8 @@ rel_fk <- function(child, fk, parent, pk = fk, driver = FALSE,
   }
   structure(
     list(child = child, fk = fk, parent = parent, pk = pk,
-         driver = isTRUE(driver), coherent_via = coherent_via),
+         driver = isTRUE(driver), explicit_driver = isTRUE(driver),
+         coherent_via = coherent_via),
     class = "flexsynth_fk"
   )
 }
@@ -114,8 +115,20 @@ topo_order_dag <- function(tn, parents_of) {
 #' @param privacy_root Optional name of the root entity table used as the
 #'   privacy unit in Track B DP releases.
 #' @param sibling_bridge Strategy for preserving cross-sibling correlation in
-#'   `1:N` + `1:M` Fan schemas (`"none"`, `"cluster"`, or `"summary"`).
+#'   `1:N` + `1:M` Fan schemas (`"none"`, `"cluster"`, `"summary"`, or
+#'   `"sequential"`).
 #' @param sum_rules Optional list of [rule_sum()] objects.
+#' @param auto_driver Logical; if `TRUE` (default), automatically scores
+#'   incoming FKs via [score_driver_fks()] whenever no explicit `driver = TRUE`
+#'   is set on a multi-parent table.
+#' @param fk_order Character (`"cmi"`, `"schema"`) or named list mapping child
+#'   table names to explicit FK column vectors.
+#' @param sibling_order Character (`"auto_cmi"`, `"schema"`) or named list
+#'   mapping Fan hub table names to explicit spoke vectors.
+#' @param sibling_ctrl A [sibling_control()] object.
+#' @param cmi_alpha Numeric in `[0, 1]`; attribute vs. cross-FK CMI trade-off
+#'   for [order_fks_cmi()] (default `0.6`).
+#' @param rules Alias for `sum_rules` for compatibility with v0.4.0 helpers.
 #'
 #' @return A `rel_schema` object.
 #' @export
@@ -133,9 +146,16 @@ rel_schema <- function(tables,
                        pk = NULL,
                        structures = NULL,
                        privacy_root = NULL,
-                       sibling_bridge = c("none", "cluster", "summary"),
-                       sum_rules = NULL) {
+                       sibling_bridge = c("none", "cluster", "summary", "sequential"),
+                       sum_rules = NULL,
+                       auto_driver = TRUE,
+                       fk_order = "cmi",
+                       sibling_order = "auto_cmi",
+                       sibling_ctrl = sibling_control(),
+                       cmi_alpha = 0.6,
+                       rules = NULL) {
   sibling_bridge <- match.arg(sibling_bridge)
+  if (is.null(sum_rules) && !is.null(rules)) sum_rules <- rules
   if (!is.list(tables) || is.null(names(tables)) || any(!nzchar(names(tables)))) {
     stop("`tables` must be a named list of data.frames.", call. = FALSE)
   }
@@ -273,7 +293,7 @@ rel_schema <- function(tables,
     all_fks[[idx]] <- e
   }
 
-  # Rebuild per-table edges + choose driver parent + classify PK style
+  # Rebuild per-table edges + choose driver parent + CMI FK order + classify PK style
   parent_drv <- stats::setNames(rep(NA_character_, length(tn)), tn)
   fk_drv     <- stats::setNames(vector("list", length(tn)), tn)
   ppk_drv    <- stats::setNames(vector("list", length(tn)), tn)
@@ -281,6 +301,10 @@ rel_schema <- function(tables,
   pk_style   <- stats::setNames(rep("root", length(tn)), tn)
   sec_fks    <- stats::setNames(vector("list", length(tn)), tn)
   dia_fks    <- stats::setNames(vector("list", length(tn)), tn)
+  driver_scores_map <- list()
+  fk_order_map      <- list()
+  cmi_traces_map    <- list()
+  ordered_all_fks   <- list()
 
   for (t in tn) {
     efks <- Filter(function(e) e$child == t, all_fks)
@@ -288,19 +312,110 @@ rel_schema <- function(tables,
     nond <- Filter(function(e) !isTRUE(e$diamond), efks)
     dia_fks[[t]] <- dia
     if (length(nond)) {
-      # Driver priority: explicit driver=TRUE, else first non-lookup parent, else first
-      is_drv <- vapply(nond, function(e) isTRUE(e$driver), logical(1))
-      if (any(is_drv)) {
-        d_idx <- which(is_drv)[1L]
+      # Track explicit user-declared driver=TRUE separately from auto-selected driver
+      exp_drv <- vapply(nond, function(e) {
+        if (!is.null(e$explicit_driver)) isTRUE(e$explicit_driver) else isTRUE(e$driver)
+      }, logical(1))
+      for (j in seq_along(nond)) nond[[j]]$explicit_driver <- exp_drv[j]
+
+      if (any(exp_drv)) {
+        d_idx <- which(exp_drv)[1L]
+        for (j in seq_along(nond)) nond[[j]]$driver <- (j == d_idx)
+      } else if (isTRUE(auto_driver) && length(nond) >= 2L &&
+                 all(vapply(nond, function(e) length(e$fk) == 1L && length(e$pk) == 1L, logical(1)))) {
+        # Score all incoming edges (including diamond edges so driver_scores reports disqualification)
+        all_t_fks <- c(nond, dia)
+        all_t_score_in <- lapply(all_t_fks, function(e) {
+          e$fk <- e$fk[1L]
+          e$pk <- e$pk[1L]
+          e
+        })
+        sc_df <- tryCatch(
+          score_driver_fks(child_name = t, tables = tables, fks = all_t_score_in,
+                           roles = as.list(role_map), pk = pk_map, control = sibling_ctrl),
+          error = function(e) NULL
+        )
+        if (!is.null(sc_df) && nrow(sc_df) > 0L && any(sc_df$selected_driver)) {
+          driver_scores_map[[t]] <- sc_df
+          win_idx <- sc_df$fk_index[sc_df$selected_driver][1L]
+          win_fk  <- all_t_fks[[win_idx]]
+          d_idx <- which(vapply(nond, function(e) identical(e$parent, win_fk$parent) &&
+                                  identical(e$fk, win_fk$fk), logical(1)))[1L]
+          if (is.na(d_idx)) d_idx <- 1L
+        } else {
+          non_lk <- which(vapply(nond, function(e) role_map[[e$parent]] != "lookup", logical(1)))
+          d_idx <- if (length(non_lk)) non_lk[1L] else 1L
+        }
+        for (j in seq_along(nond)) nond[[j]]$driver <- (j == d_idx)
       } else {
         non_lk <- which(vapply(nond, function(e) role_map[[e$parent]] != "lookup", logical(1)))
         d_idx <- if (length(non_lk)) non_lk[1L] else 1L
+        for (j in seq_along(nond)) nond[[j]]$driver <- (j == d_idx)
       }
+
+      # Ensure driver_scores_map also records diamond disqualification when driver was explicit
+      if (is.null(driver_scores_map[[t]]) && length(dia) > 0L &&
+          all(vapply(c(nond, dia), function(e) length(e$fk) == 1L && length(e$pk) == 1L, logical(1)))) {
+        all_t_fks <- c(nond, dia)
+        all_t_score_in <- lapply(all_t_fks, function(e) {
+          e$fk <- e$fk[1L]; e$pk <- e$pk[1L]; e
+        })
+        sc_df <- tryCatch(
+          score_driver_fks(child_name = t, tables = tables, fks = all_t_score_in,
+                           roles = as.list(role_map), pk = pk_map, control = sibling_ctrl),
+          error = function(e) NULL
+        )
+        if (!is.null(sc_df) && nrow(sc_df) > 0L) {
+          sc_df$selected_driver <- seq_len(nrow(sc_df)) == d_idx
+          driver_scores_map[[t]] <- sc_df
+        }
+      }
+
+      # Order secondary FKs via greedy Miller-Madow CMI when requested
+      if (length(nond) >= 2L && is.character(fk_order) && identical(fk_order[[1L]], "cmi") &&
+          all(vapply(nond, function(e) length(e$fk) == 1L && length(e$pk) == 1L, logical(1)))) {
+        cmi_res <- tryCatch(
+          order_fks_cmi(child_name = t, tables = tables, fks = nond,
+                        pk = pk_map, alpha = cmi_alpha, control = sibling_ctrl),
+          error = function(e) NULL
+        )
+        if (!is.null(cmi_res)) {
+          nond <- cmi_res$ordered_fks
+          d_idx <- which(vapply(nond, function(e) isTRUE(e$driver), logical(1)))[1L]
+          fk_order_map[[t]] <- cmi_res$fk_order
+          cmi_traces_map[[t]] <- cmi_res$cmi_trace
+        } else {
+          nond <- c(nond[d_idx], nond[-d_idx])
+          d_idx <- 1L
+          fk_order_map[[t]] <- vapply(nond, function(e) e$fk[1L], character(1))
+        }
+      } else if (is.list(fk_order) && !is.null(fk_order[[t]])) {
+        want <- as.character(fk_order[[t]])
+        have <- vapply(nond, function(e) paste(e$fk, collapse = ","), character(1))
+        if (!setequal(want, have)) {
+          stop(sprintf("Custom fk_order[['%s']] must match non-diamond FKs: %s",
+                       t, paste(have, collapse = ", ")), call. = FALSE)
+        }
+        nond <- nond[match(want, have)]
+        d_idx <- which(vapply(nond, function(e) isTRUE(e$driver), logical(1)))[1L]
+        if (d_idx != 1L) {
+          nond <- c(nond[d_idx], nond[-d_idx])
+          d_idx <- 1L
+        }
+        fk_order_map[[t]] <- vapply(nond, function(e) e$fk[1L], character(1))
+      } else {
+        nond <- c(nond[d_idx], nond[-d_idx])
+        d_idx <- 1L
+        fk_order_map[[t]] <- vapply(nond, function(e) paste(e$fk, collapse = ","), character(1))
+      }
+
       drv <- nond[[d_idx]]
       parent_drv[[t]] <- drv$parent
       fk_drv[[t]]     <- drv$fk
       ppk_drv[[t]]    <- drv$pk
       sec_fks[[t]]    <- nond[-d_idx]
+      for (j in seq_along(dia)) dia[[j]]$driver <- FALSE
+      ordered_all_fks <- c(ordered_all_fks, nond, dia)
 
       kt <- pk_map[[t]]
       fk_all <- unlist(lapply(efks, `[[`, "fk"))
@@ -318,7 +433,42 @@ rel_schema <- function(tables,
       }
     } else {
       pk_style[[t]] <- if (role_map[[t]] == "lookup") "lookup" else "root"
+      ordered_all_fks <- c(ordered_all_fks, dia)
     }
+  }
+  all_fks <- ordered_all_fks
+
+  # Sequential sibling plans & ordering-aware topological order
+  sibling_plans <- list()
+  if (identical(sibling_bridge, "sequential")) {
+    single_fks <- Filter(function(e) !isTRUE(e$diamond) && length(e$fk) == 1L && length(e$pk) == 1L, all_fks)
+    if (is.character(sibling_order) && identical(sibling_order[[1L]], "auto_cmi")) {
+      sibling_plans <- tryCatch(
+        order_siblings_cmi(tables = tables, fks = single_fks, pk = pk_map, control = sibling_ctrl),
+        error = function(e) list()
+      )
+    } else if (is.list(sibling_order)) {
+      for (hub in names(sibling_order)) {
+        sibling_plans[[hub]] <- list(
+          hub = hub,
+          sibling_order = as.character(sibling_order[[hub]]),
+          cmi_trace = data.frame()
+        )
+      }
+    } else {
+      drv_fks <- Filter(function(x) isTRUE(x$driver), single_fks)
+      for (hub in unique(vapply(drv_fks, `[[`, character(1L), "parent"))) {
+        sps <- tn[tn %in% vapply(Filter(function(x) identical(x$parent, hub), drv_fks),
+                                 `[[`, character(1L), "child")]
+        if (length(sps) >= 2L) {
+          sibling_plans[[hub]] <- list(hub = hub, sibling_order = sps, cmi_trace = data.frame())
+        }
+      }
+    }
+    ord <- tryCatch(
+      .topo_sort_with_sibling_order(table_names = tn, fks = all_fks, sibling_plans = sibling_plans),
+      error = function(e) ord
+    )
   }
 
   # Build default structures per table
@@ -365,8 +515,11 @@ rel_schema <- function(tables,
   structure(
     list(
       names          = tn,
+      tables         = tables,
       structure      = st_map,
+      structures     = structures,
       keys           = pk_map,
+      pk             = pk_map,
       roles          = role_map,
       fks            = all_fks,
       parent         = parent_drv,
@@ -377,9 +530,16 @@ rel_schema <- function(tables,
       secondary_fks  = sec_fks,
       diamond_fks    = dia_fks,
       order          = ord,
+      topo_order     = ord,
       privacy_root   = privacy_root,
       sibling_bridge = sibling_bridge,
-      sum_rules      = sum_rules
+      sibling_ctrl   = sibling_ctrl,
+      driver_scores  = driver_scores_map,
+      fk_order       = fk_order_map,
+      cmi_traces     = cmi_traces_map,
+      sibling_plans  = sibling_plans,
+      sum_rules      = sum_rules,
+      rules          = sum_rules
     ),
     class = c("rel_schema", "flexsynth_hierarchy")
   )
@@ -394,6 +554,12 @@ print.rel_schema <- function(x, ...) {
            else paste0("[", x$roles[[t]], "] -> ", p)
     cat(sprintf("  - %-14s pk=(%s)  %s\n",
                 t, paste(x$keys[[t]], collapse = ","), rel))
+  }
+  if (length(x$sibling_plans) > 0L) {
+    cat("  Sequential sibling chains:\n")
+    for (hub in names(x$sibling_plans)) {
+      cat(sprintf("    * %s: %s\n", hub, paste(x$sibling_plans[[hub]]$sibling_order, collapse = " -> ")))
+    }
   }
   invisible(x)
 }

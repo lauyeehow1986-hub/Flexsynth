@@ -1,0 +1,22 @@
+{
+  "mcpServers": {
+    "flexsynth-relational-lab": {
+      "command": "uv",
+      "args": [
+        "run",
+        "--directory",
+        "./mcp",
+        "fastmcp",
+        "run",
+        "flexsynth_mcp_server.py"
+      ],
+      "env": {
+        "FLEXSYNTH_R_BIN": "C:/Program Files/R/R-4.5.2/bin/x64/Rscript.exe",
+        "FLEXSYNTH_MAX_PERM": "24",
+        "FLEXSYNTH_DEFAULT_M": "5",
+        "FLEXSYNTH_SEED": "20261224"
+      },
+      "disabled": false
+    }
+  }
+}

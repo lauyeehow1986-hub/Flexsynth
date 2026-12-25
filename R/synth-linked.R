@@ -45,7 +45,9 @@
 #' grows (deeper nesting, larger caps, finer `bins`, or smaller \eqn{\epsilon}).
 #' `constraints` are refused under DP. See `vignette("differential-privacy")`.
 #'
-#' @param tables Named list of input `data.frame`s (one per table).
+#' @param tables Named list of input `data.frame`s (one per table), or a
+#'   [rel_schema()] object when `schema` is omitted. Optional when `schema` is
+#'   supplied directly.
 #' @param structures Named list of one-sided formulas, one per table, giving
 #'   each table's nesting hierarchy (e.g. `~ id / admission_id`). Optional when
 #'   `schema` is supplied.
@@ -84,7 +86,7 @@
 #'   seed = 1
 #' )
 #' check_linkage(res)
-synth_linked <- function(tables,
+synth_linked <- function(tables = NULL,
                          structures = NULL,
                          keys = NULL,
                          method = "cart",
@@ -95,6 +97,15 @@ synth_linked <- function(tables,
                          seed = NULL,
                          ...,
                          schema = NULL) {
+  if (inherits(tables, "rel_schema") && is.null(schema)) {
+    schema <- tables
+    tables <- schema$tables
+  } else if (is.null(tables) && !is.null(schema)) {
+    if (!inherits(schema, "rel_schema")) {
+      schema <- as_rel_schema(schema)
+    }
+    tables <- schema$tables
+  }
   if (!is.list(tables) || is.null(names(tables)) || any(names(tables) == "")) {
     stop("`tables` must be a *named* list of data frames.", call. = FALSE)
   }
@@ -134,6 +145,15 @@ synth_linked <- function(tables,
   }
   if (is.null(privacy) && !is.null(constraints)) {
     rules <- normalise_linked_constraints(constraints, tables)
+  }
+
+  if (!is.null(privacy) && identical(hierarchy$sibling_bridge, "sequential")) {
+    stop(
+      "synth_linked(): Track B differential privacy cannot be combined with ",
+      "sibling_bridge = 'sequential'. Pass sibling_bridge = 'none' when ",
+      "`privacy` is supplied.",
+      call. = FALSE
+    )
   }
 
   if (!is.null(privacy)) {

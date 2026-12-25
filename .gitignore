@@ -15,3 +15,7 @@
 # OS / editor
 .DS_Store
 Thumbs.db
+
+# Python MCP server
+mcp/.venv/
+mcp/__pycache__/

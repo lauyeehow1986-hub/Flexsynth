@@ -11,8 +11,14 @@ rel_schema(
   pk = NULL,
   structures = NULL,
   privacy_root = NULL,
-  sibling_bridge = c("none", "cluster", "summary"),
-  sum_rules = NULL
+  sibling_bridge = c("none", "cluster", "summary", "sequential"),
+  sum_rules = NULL,
+  auto_driver = TRUE,
+  fk_order = "cmi",
+  sibling_order = "auto_cmi",
+  sibling_ctrl = sibling_control(),
+  cmi_alpha = 0.6,
+  rules = NULL
 )
 }
 \arguments{
@@ -33,9 +39,27 @@ kept immutable (copied verbatim) and carry sensitivity 0 under Track B DP.}
 privacy unit in Track B DP releases.}
 
 \item{sibling_bridge}{Strategy for preserving cross-sibling correlation in
-\code{1:N} + \code{1:M} Fan schemas (\code{"none"}, \code{"cluster"}, or \code{"summary"}).}
+\code{1:N} + \code{1:M} Fan schemas (\code{"none"}, \code{"cluster"}, \code{"summary"}, or
+\code{"sequential"}).}
 
 \item{sum_rules}{Optional list of \code{\link[=rule_sum]{rule_sum()}} objects.}
+
+\item{auto_driver}{Logical; if \code{TRUE} (default), automatically scores
+incoming FKs via \code{\link[=score_driver_fks]{score_driver_fks()}} whenever no explicit \code{driver = TRUE}
+is set on a multi-parent table.}
+
+\item{fk_order}{Character (\code{"cmi"}, \code{"schema"}) or named list mapping child
+table names to explicit FK column vectors.}
+
+\item{sibling_order}{Character (\code{"auto_cmi"}, \code{"schema"}) or named list
+mapping Fan hub table names to explicit spoke vectors.}
+
+\item{sibling_ctrl}{A \code{\link[=sibling_control]{sibling_control()}} object.}
+
+\item{cmi_alpha}{Numeric in \verb{[0, 1]}; attribute vs. cross-FK CMI trade-off
+for \code{\link[=order_fks_cmi]{order_fks_cmi()}} (default \code{0.6}).}
+
+\item{rules}{Alias for \code{sum_rules} for compatibility with v0.4.0 helpers.}
 }
 \value{
 A \code{rel_schema} object.

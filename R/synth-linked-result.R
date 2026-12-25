@@ -5,9 +5,11 @@ new_synth_linked_result <- function(syn, m, n, hierarchy, method, privacy,
   structure(
     list(
       syn = syn,                     # named list (m == 1) or list of them
+      replicates = if (m == 1L) list(syn) else syn,
       m = m,
       n = n,                         # named vector of input row counts
       hierarchy = hierarchy,
+      schema = hierarchy,
       method = method,
       privacy = privacy,
       proper = isTRUE(proper),
@@ -52,7 +54,8 @@ print.synth_linked_result <- function(x, ...) {
 #'
 #' @param x A `synth_linked_result`.
 #' @param ... Unused.
-#' @return A named list of synthetic `data.frame`s (for `m == 1`).
+#' @return A named list of synthetic `data.frame`s (when `m == 1`), or a list
+#'   of `m` such named lists (when `m > 1`).
 #' @export
 #' @examples
 #' p <- data.frame(id = 1:10, age = 41:50)
@@ -62,9 +65,5 @@ print.synth_linked_result <- function(x, ...) {
 #'                     method = "sample", seed = 1)
 #' names(as.list(res))
 as.list.synth_linked_result <- function(x, ...) {
-  if (x$m == 1L) {
-    x$syn
-  } else {
-    stop("m > 1: pick a collection with x$syn[[i]].", call. = FALSE)
-  }
+  x$syn
 }

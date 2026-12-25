@@ -20,10 +20,16 @@ reference:
       - synth_control
       - temporal_control
       - dp_control
+      - sibling_control
       - rel_schema
       - rel_fk
       - rule_sum
       - as_rel_schema
+      - score_driver_fks
+      - order_fks_cmi
+      - order_siblings_cmi
+      - rel_optimize_schema
+      - synth_linked_auto
 
   - title: Methods
     desc: The synthesis-method registry and how to extend it.
@@ -51,6 +57,10 @@ reference:
       integrity checks for linked output.
     contents:
       - diagnose
+      - diagnose_relational
+      - plot.flexsynth_relational_diagnosis
+      - diagnose_stepwise
+      - compare_orders
       - plot.flexsynth_diagnostics
       - disclosure_risk
       - check_linkage
@@ -68,6 +78,7 @@ articles:
       - nested-longitudinal
       - linked-cardiac
       - star-and-fan-schemas
+      - order-and-stepwise-diagnostics
       - differential-privacy
 
 news:

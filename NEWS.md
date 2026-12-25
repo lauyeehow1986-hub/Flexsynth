@@ -1,3 +1,13 @@
+# flexsynth 0.4.0
+
+## New features
+
+* **4-layer relational diagnostics (`diagnose_relational()`):** Adds null-calibrated per-table scorecards (marginal, association, pMSE ratio, C2ST AUC with Phipson-Smyth permutation p-values), per-FK `CardinalityShapeSimilarity` (with zero-child gap and orphan rate), multi-hop `C2ST-Agg` parent-vs-aggregated discrimination contrast, and oracle-parent vs. synthetic-parent error propagation decomposition (`UPSTREAM_PROPAGATION` vs. `CHILD_MODEL_BOTTLENECK`), plus `print()`, `summary()`, `as.data.frame()`, and 4-panel base-R `plot()`.
+* **Automatic driver scoring, CMI FK ordering & sequential sibling-summary conditioning (`rel_ordering.R`):** Adds `sibling_control()`, 5-criterion `score_driver_fks()` (disqualifying `coherent_via` Diamond edges), greedy Miller-Madow conditional mutual-information FK ordering via `order_fks_cmi()`, and CMI-ordered sequential Fan sibling-spoke chains via `order_siblings_cmi()`.
+* **Upgraded `rel_schema()`, `synth_linked()`, and `synth_linked_result`:** Adds `auto_driver = TRUE`, `fk_order = "cmi"`, `sibling_bridge = "sequential"` (automatically enabling conditional count modeling on transient `..sib_*` summaries and stripping all helpers before return), fail-closed Track B DP guard for `sibling_bridge = "sequential"`, direct `synth_linked(schema)` / `synth_linked(schema = sch)` call support, `as.list()` support for `m > 1` replicate collections, and full backward compatibility with v0.3.6 schemas, `rule_sum()`, temporal types, and Track B DP.
+* **High-level relational workflow wrappers (`rel_wrappers.R`):** Adds `rel_optimize_schema()`, `synth_linked_auto()`, `diagnose_stepwise()` (stepwise prefix trajectory + DAG-admissible Priority-Aware Shapley Value drag with `print()`/`plot()`), and `compare_orders()` (topological linear extension comparison + Order-Sensitivity Variance Index `OSVI` with `print()`/`plot()`).
+* **Vignette & tests:** Adds `vignettes/order-and-stepwise-diagnostics.Rmd` (`litedown::vignette`) and 8 CRAN-safe `testthat` suites covering relational ordering, 4-layer diagnostics, stepwise addition, order invariance, cross-spoke Star coupling, linked missingness parity, `dm` round-trips, and high-level wrappers.
+
 # flexsynth 0.3.6
 
 ## Bug fixes

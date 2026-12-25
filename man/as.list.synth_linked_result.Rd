@@ -12,7 +12,8 @@
 \item{...}{Unused.}
 }
 \value{
-A named list of synthetic \code{data.frame}s (for \code{m == 1}).
+A named list of synthetic \code{data.frame}s (when \code{m == 1}), or a list
+of \code{m} such named lists (when \code{m > 1}).
 }
 \description{
 Extract the synthetic tables from a synth_linked_result
