@@ -3,13 +3,14 @@ pkgdown: 2.2.1
 pkgdown_sha: ~
 articles:
   differential-privacy: differential-privacy.html
+  feasibility-and-sample-size: feasibility-and-sample-size.html
   getting-started: getting-started.html
   linked-cardiac: linked-cardiac.html
   nested-longitudinal: nested-longitudinal.html
   order-and-stepwise-diagnostics: order-and-stepwise-diagnostics.html
   star-and-fan-schemas: star-and-fan-schemas.html
   valid-inference: valid-inference.html
-last_built: 2026-12-25T14:29Z
+last_built: 2026-12-25T15:07Z
 urls:
   reference: https://lauyeehow1986-hub.github.io/Flexsynth/reference
   article: https://lauyeehow1986-hub.github.io/Flexsynth/articles

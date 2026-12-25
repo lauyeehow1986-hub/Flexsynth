@@ -4,6 +4,8 @@
 
 - [Getting started with
   flexsynth](https://lauyeehow1986-hub.github.io/Flexsynth/articles/getting-started.md):
+- [Pre-Synthesis Feasibility, Sample-Size Advice, and Track B DP
+  Signal-to-Noise](https://lauyeehow1986-hub.github.io/Flexsynth/articles/feasibility-and-sample-size.md):
 - [Pooled inference and attribute-disclosure
   diagnostics](https://lauyeehow1986-hub.github.io/Flexsynth/articles/valid-inference.md):
 - [Nested and longitudinal

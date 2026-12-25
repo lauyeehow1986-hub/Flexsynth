@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">flexsynth</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.8</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.9</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -19,6 +19,7 @@
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/getting-started.html">Getting started with flexsynth</a></li>
+    <li><a class="dropdown-item" href="../articles/feasibility-and-sample-size.html">Pre-Synthesis Feasibility, Sample-Size Advice, and Track B DP Signal-to-Noise</a></li>
     <li><a class="dropdown-item" href="../articles/valid-inference.html">Pooled inference and attribute-disclosure diagnostics</a></li>
     <li><a class="dropdown-item" href="../articles/nested-longitudinal.html">Nested and longitudinal data</a></li>
     <li><a class="dropdown-item" href="../articles/linked-cardiac.html">Linked multi-table cardiac data</a></li>
@@ -45,9 +46,17 @@
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Changelog</h1>
-      <small>Source: <a href="https://github.com/lauyeehow1986-hub/Flexsynth/blob/v0.5.8/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
+      <small>Source: <a href="https://github.com/lauyeehow1986-hub/Flexsynth/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.5.9" id="flexsynth-059">flexsynth 0.5.9<a class="anchor" aria-label="anchor" href="#flexsynth-059"></a></h2>
+<div class="section level3">
+<h3 id="documentation-0-5-9">Documentation<a class="anchor" aria-label="anchor" href="#documentation-0-5-9"></a></h3>
+<ul><li>Added the CRAN-grade <code>litedown</code> vignette <code>vignettes/feasibility-and-sample-size.Rmd</code> covering <code><a href="../reference/check_feasibility.html">check_feasibility()</a></code> across Track A flat and longitudinal cohorts, Track B DP zero-data public metadata mode (<code>data = NULL</code>) with ranked SNR mitigations, multi-table <code><a href="../reference/rel_schema.html">rel_schema()</a></code> active-parent and fail-closed DP checks, base-R traffic-light plots, and anti-upsampling safeguards.</li>
+<li>Updated <code>README.md</code> and <code>_pkgdown.yml</code> to highlight <code>v0.4.0</code> relational optimization/4-layer diagnostics, <code>v0.5.0</code> feasibility scanning, <code>v0.5.1</code>–<code>v0.5.8</code> hardening (validated across 12,000 unique open-source datasets), and link both <code><a href="../articles/feasibility-and-sample-size.html">vignette("feasibility-and-sample-size")</a></code> and <code><a href="../articles/order-and-stepwise-diagnostics.html">vignette("order-and-stepwise-diagnostics")</a></code>.</li>
+</ul></div>
+</div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.5.8" id="flexsynth-058">flexsynth 0.5.8<a class="anchor" aria-label="anchor" href="#flexsynth-058"></a></h2>
 <div class="section level3">
