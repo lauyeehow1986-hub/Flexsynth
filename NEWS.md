@@ -1,3 +1,11 @@
+# flexsynth 0.5.4
+
+## Bug fixes
+
+Hardening patch from the Round 5 1,000-dataset open-source validation sweep (`999/1,000` passed, `1` warning, `0` failures on `v0.5.3` across local CRAN, Rdatasets, and OpenML):
+
+* **`prune_linear_predictors()` (`R/methods.R`):** Drops categorical predictors whose observed levels include ultra-long free-text/blob strings (`nchar > 120`), preventing `stats::model.matrix()` `term names will be truncated` warning storms and excessive dummy-matrix expansion in linear/GLM synthesisers (`norm`, `normrank`, `pmm`, `logreg`, `polyreg`, `poisson`).
+
 # flexsynth 0.5.3
 
 ## Bug fixes

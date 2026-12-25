@@ -378,7 +378,14 @@ prune_linear_predictors <- function(xp, cc, drop_unused_levels = FALSE) {
   if (!ncol(xp) || !any(cc)) return(xp[, character(0), drop = FALSE])
   keep <- vapply(names(xp), function(nm) {
     col <- xp[[nm]][cc]
-    if (is.factor(col)) length(unique(col[!is.na(col)])) >= 2L else TRUE
+    if (is.factor(col)) {
+      obs <- unique(col[!is.na(col)])
+      if (length(obs) < 2L) return(FALSE)
+      if (any(nchar(as.character(obs)) > 120L)) return(FALSE)
+      TRUE
+    } else {
+      TRUE
+    }
   }, logical(1))
   out <- xp[, names(xp)[keep], drop = FALSE]
   if (isTRUE(drop_unused_levels) && ncol(out)) {
