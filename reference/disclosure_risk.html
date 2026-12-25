@@ -9,7 +9,7 @@ trained on. Four complementary measures are computed:"></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">flexsynth</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -47,7 +47,7 @@ trained on. Four complementary measures are computed:"></head><body>
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Empirical disclosure-risk diagnostics for synthetic data</h1>
-      <small class="dont-index">Source: <a href="https://github.com/lauyeehow1986-hub/Flexsynth/blob/main/R/disclosure.R" class="external-link"><code>R/disclosure.R</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/lauyeehow1986-hub/Flexsynth/blob/v0.5.0/R/disclosure.R" class="external-link"><code>R/disclosure.R</code></a></small>
       <div class="d-none name"><code>disclosure_risk.Rd</code></div>
     </div>
 
@@ -178,12 +178,12 @@ real one, which would understate risk). If <code>real</code> and <code>syn</code
 <span class="r-out co"><span class="r-pr">#&gt;</span>   quasi-identifiers: age, sex </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Replicated uniques (identity risk):</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   real sample-uniques : 24</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   reproduced in syn   : 0  (0.00% of uniques, 0.00% of real rows)</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   syn rows copying a real row: 0  (0.00% of syn)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   real sample-uniques : 33</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   reproduced in syn   : 2  (6.06% of uniques, 1.00% of real rows)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   syn rows copying a real row: 3  (1.50% of syn)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Distance to closest record (Gower, 0 = exact copy):</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   syn-&gt;real  : median 0.0022   5th pct 0.0003   exact copies 0.00%</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   syn-&gt;real  : median 0.0023   5th pct 0.0003   exact copies 1.50%</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   real-&gt;real : median 0.0000   (baseline)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   median syn distance is not smaller than the real-neighbour baseline</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   descriptive only: inspect lower-tail distances and exact copies; this is not a safety guarantee</span>

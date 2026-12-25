@@ -106,6 +106,12 @@ models.
 Utility diagnostics, empirical disclosure-risk measures, and referential
 integrity checks for linked output.
 
+- [`check_feasibility()`](https://lauyeehow1986-hub.github.io/Flexsynth/reference/check_feasibility.md)
+  : Pre-synthesis feasibility and sample-size advisor
+
+- [`plot(`*`<flexsynth_feasibility>`*`)`](https://lauyeehow1986-hub.github.io/Flexsynth/reference/plot.flexsynth_feasibility.md)
+  : Plot a pre-synthesis feasibility assessment
+
 - [`diagnose()`](https://lauyeehow1986-hub.github.io/Flexsynth/reference/diagnose.md)
   : Utility diagnostics comparing synthetic data to the real data
 

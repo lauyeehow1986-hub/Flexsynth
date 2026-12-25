@@ -131,12 +131,12 @@ disclosure_risk(df, res, quasi = c("age", "sex"))
 #>   quasi-identifiers: age, sex 
 #> 
 #> Replicated uniques (identity risk):
-#>   real sample-uniques : 24
-#>   reproduced in syn   : 0  (0.00% of uniques, 0.00% of real rows)
-#>   syn rows copying a real row: 0  (0.00% of syn)
+#>   real sample-uniques : 33
+#>   reproduced in syn   : 2  (6.06% of uniques, 1.00% of real rows)
+#>   syn rows copying a real row: 3  (1.50% of syn)
 #> 
 #> Distance to closest record (Gower, 0 = exact copy):
-#>   syn->real  : median 0.0022   5th pct 0.0003   exact copies 0.00%
+#>   syn->real  : median 0.0023   5th pct 0.0003   exact copies 1.50%
 #>   real->real : median 0.0000   (baseline)
 #>   median syn distance is not smaller than the real-neighbour baseline
 #>   descriptive only: inspect lower-tail distances and exact copies; this is not a safety guarantee

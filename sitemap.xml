@@ -18,6 +18,7 @@
 <url><loc>https://lauyeehow1986-hub.github.io/Flexsynth/reference/as.data.frame.synth_result.html</loc></url>
 <url><loc>https://lauyeehow1986-hub.github.io/Flexsynth/reference/as.list.synth_linked_result.html</loc></url>
 <url><loc>https://lauyeehow1986-hub.github.io/Flexsynth/reference/as_rel_schema.html</loc></url>
+<url><loc>https://lauyeehow1986-hub.github.io/Flexsynth/reference/check_feasibility.html</loc></url>
 <url><loc>https://lauyeehow1986-hub.github.io/Flexsynth/reference/check_linkage.html</loc></url>
 <url><loc>https://lauyeehow1986-hub.github.io/Flexsynth/reference/compare_estimates.html</loc></url>
 <url><loc>https://lauyeehow1986-hub.github.io/Flexsynth/reference/compare_orders.html</loc></url>
@@ -32,6 +33,7 @@
 <url><loc>https://lauyeehow1986-hub.github.io/Flexsynth/reference/order_fks_cmi.html</loc></url>
 <url><loc>https://lauyeehow1986-hub.github.io/Flexsynth/reference/order_siblings_cmi.html</loc></url>
 <url><loc>https://lauyeehow1986-hub.github.io/Flexsynth/reference/plot.flexsynth_diagnostics.html</loc></url>
+<url><loc>https://lauyeehow1986-hub.github.io/Flexsynth/reference/plot.flexsynth_feasibility.html</loc></url>
 <url><loc>https://lauyeehow1986-hub.github.io/Flexsynth/reference/plot.flexsynth_relational_diagnosis.html</loc></url>
 <url><loc>https://lauyeehow1986-hub.github.io/Flexsynth/reference/pool_synth.html</loc></url>
 <url><loc>https://lauyeehow1986-hub.github.io/Flexsynth/reference/register_method.html</loc></url>

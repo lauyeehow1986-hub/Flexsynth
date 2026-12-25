@@ -13,7 +13,7 @@ without pivoting to wide format."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">flexsynth</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -51,7 +51,7 @@ without pivoting to wide format."></head><body>
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Synthesise a single (optionally nested / longitudinal) table</h1>
-      <small class="dont-index">Source: <a href="https://github.com/lauyeehow1986-hub/Flexsynth/blob/main/R/synth.R" class="external-link"><code>R/synth.R</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/lauyeehow1986-hub/Flexsynth/blob/v0.5.0/R/synth.R" class="external-link"><code>R/synth.R</code></a></small>
       <div class="d-none name"><code>synth.Rd</code></div>
     </div>
 
@@ -176,12 +176,12 @@ maximum rows per person. See <code><a href="../articles/differential-privacy.htm
 <span class="r-in"><span><span class="va">res</span> <span class="op">&lt;-</span> <span class="fu">synth</span><span class="op">(</span><span class="va">df</span>, structure <span class="op">=</span> <span class="op">~</span> <span class="va">id</span> <span class="op">/</span> <span class="va">visit</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame</a></span><span class="op">(</span><span class="va">res</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   id visit age      sbp</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1  1     1  72 137.8809</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 2  1     2  72 121.2988</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 3  2     1  77 144.0971</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 4  2     2  77 130.1669</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 5  3     1  58 130.6243</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 6  3     2  58 146.6918</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1  1     1  65 121.9808</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2  1     2  65 118.2154</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3  2     1  57 165.0000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 4  2     2  57 149.2331</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 5  3     1  63 126.6030</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 6  3     2  63 104.7434</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

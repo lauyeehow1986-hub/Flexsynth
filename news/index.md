@@ -1,5 +1,54 @@
 # Changelog
 
+## flexsynth 0.5.0
+
+### New features
+
+- **Pre-synthesis feasibility & sample-size advisor
+  ([`check_feasibility()`](https://lauyeehow1986-hub.github.io/Flexsynth/reference/check_feasibility.md)):**
+  Adds a traffic-light pre-flight check (`"FEASIBLE"`, `"MARGINAL"`,
+  `"INFEASIBLE"`) before calling
+  [`synth()`](https://lauyeehow1986-hub.github.io/Flexsynth/reference/synth.md)
+  or
+  [`synth_linked()`](https://lauyeehow1986-hub.github.io/Flexsynth/reference/synth_linked.md),
+  with [`print()`](https://rdrr.io/r/base/print.html),
+  [`summary()`](https://rdrr.io/r/base/summary.html),
+  [`as.data.frame()`](https://rdrr.io/r/base/as.data.frame.html), and
+  base-R [`plot()`](https://rdrr.io/r/graphics/plot.default.html)
+  methods.
+  - **Track A (flat, longitudinal, relational):** Flags small
+    unique-unit counts (`n_units < 30` or `n/p < 5`), moderate deficits
+    (`n_units < 100` or `n/p < 15`), missingness `> 30%`, rare
+    categories (`< 5` rows), high cardinality, sparse longitudinal
+    multi-visit counts (`< 20` / `< 50`), and sparse relational FK
+    active-parent counts (`< 20` / `< 50`, skipping immutable `"lookup"`
+    tables), returning `n_min_units` and `additional_real_units`.
+  - **Track B DP closed-form SNR & zero-data metadata mode:** Reuses
+    exact `dp_calibrate()` / `dp_make_noise()` scaling to compute
+    per-cell `sigma_cell`, expected cell SNR, and `n_min_units` from
+    public metadata
+    (`data = NULL, n_units = ..., n_vars = ..., privacy = dp_control(...)`)
+    with zero access to real records; emits a custodian-only notice when
+    real data is passed, and flags
+    `privacy + sibling_bridge = "sequential"` as `INFEASIBLE`.
+  - **Anti-upsampling safeguard & quantified mitigations:** Explicitly
+    warns against synthetic upsampling (`k > n`) or row duplication and
+    proposes ranked in-place mitigations (coarser DP `bins`,
+    `dependence = "independent"`, public bounds, lower contribution cap,
+    parametric/smoothed Track A methods, or aggregate release).
+
+### Bug fixes
+
+- Fixed standalone [`source()`](https://rdrr.io/r/base/source.html)
+  oracle generation inside `.default_flexsynth_oracle_generator()`
+  (`R/diagnose_relational.R`) and updated
+  `mcp/r_helpers/flexsynth_mcp_bridge.R` to prefer the installed
+  `flexsynth` namespace before falling back to raw
+  [`source()`](https://rdrr.io/r/base/source.html).
+- Added workflow-level `concurrency` serialization (`pkgdown-gh-pages`)
+  to `.github/workflows/pkgdown.yaml` and switched `R-CMD-check` macOS
+  runner to `macos-15-intel`.
+
 ## flexsynth 0.4.0
 
 ### New features

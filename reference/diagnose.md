@@ -98,13 +98,13 @@ diagnose(df, res)
 #> Univariate fit (smaller = closer):
 #>  variable    type metric distance
 #>        id numeric     ks    0.000
-#>       age numeric     ks    0.075
-#>       sbp numeric     ks    0.050
-#>   mean distance: 0.0417   worst: age (0.0750)
+#>       age numeric     ks    0.065
+#>       sbp numeric     ks    0.075
+#>   mean distance: 0.0467   worst: sbp (0.0750)
 #> 
 #> Correlation structure (3 numeric vars):
-#>   Frobenius diff: 0.1784   mean |diff|: 0.0572   max |diff|: 0.1186
+#>   Frobenius diff: 0.2570   mean |diff|: 0.0776   max |diff|: 0.1768
 #> 
 #> Propensity utility (pMSE, logistic; descriptive, in-sample):
-#>   pMSE: 0.00010   expected: 0.00094   ratio: 0.11 (1 = indistinguishable)
+#>   pMSE: 0.00027   expected: 0.00094   ratio: 0.29 (1 = indistinguishable)
 ```

@@ -85,7 +85,7 @@ compare_estimates(d, res, function(dat) lm(y ~ x, dat))
 #> <flexsynth_utility> real-vs-synthetic estimate comparison (synthetic pooled) 
 #>   CI overlap (1 = identical, <0 = disjoint) at 95%; std_diff = |est_real - est_syn| / se_real
 #>         term est_real est_syn overlap std_diff
-#>  (Intercept)   0.9507  0.9502   0.894    0.011
-#>            x   1.9774  1.9521   0.891    0.538
-#>   mean overlap: 0.892
+#>  (Intercept)   0.9570  0.9159   0.827    0.858
+#>            x   1.9719  1.9847   0.899    0.272
+#>   mean overlap: 0.863
 ```

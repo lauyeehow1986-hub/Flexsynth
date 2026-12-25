@@ -107,6 +107,6 @@ pool_synth(res, function(dat) lm(y ~ x, dat))
 #> <flexsynth_pool> pooled inference from 5 synthetic dataset(s)
 #>   rule: synthpop   population inference   (n = 400, k = 400)
 #>         term estimate std.error statistic   p.value conf.low conf.high
-#>  (Intercept)  0.96836   0.06837    14.164  1.54e-45  0.83435   1.10236
-#>            x  2.00816   0.06758    29.717 4.63e-194  1.87572   2.14061
+#>  (Intercept)  0.92708   0.06959    13.323  1.70e-40  0.79070   1.06347
+#>            x  2.06133   0.06341    32.509 7.92e-232  1.93706   2.18561
 ```

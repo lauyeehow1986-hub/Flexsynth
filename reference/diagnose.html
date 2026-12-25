@@ -13,7 +13,7 @@ diagnostics in disclosure_risk()) are how synthesis quality is judged."></head><
 
     <a class="navbar-brand me-2" href="../index.html">flexsynth</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -51,7 +51,7 @@ diagnostics in disclosure_risk()) are how synthesis quality is judged."></head><
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Utility diagnostics comparing synthetic data to the real data</h1>
-      <small class="dont-index">Source: <a href="https://github.com/lauyeehow1986-hub/Flexsynth/blob/main/R/diagnose.R" class="external-link"><code>R/diagnose.R</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/lauyeehow1986-hub/Flexsynth/blob/v0.5.0/R/diagnose.R" class="external-link"><code>R/diagnose.R</code></a></small>
       <div class="d-none name"><code>diagnose.Rd</code></div>
     </div>
 
@@ -141,15 +141,15 @@ each table is diagnosed and a per-table result is returned.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Univariate fit (smaller = closer):</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  variable    type metric distance</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>        id numeric     ks    0.000</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>       age numeric     ks    0.075</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>       sbp numeric     ks    0.050</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   mean distance: 0.0417   worst: age (0.0750)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>       age numeric     ks    0.065</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>       sbp numeric     ks    0.075</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   mean distance: 0.0467   worst: sbp (0.0750)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Correlation structure (3 numeric vars):</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   Frobenius diff: 0.1784   mean |diff|: 0.0572   max |diff|: 0.1186</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   Frobenius diff: 0.2570   mean |diff|: 0.0776   max |diff|: 0.1768</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Propensity utility (pMSE, logistic; descriptive, in-sample):</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   pMSE: 0.00010   expected: 0.00094   ratio: 0.11 (1 = indistinguishable)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   pMSE: 0.00027   expected: 0.00094   ratio: 0.29 (1 = indistinguishable)</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
