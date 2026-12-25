@@ -367,7 +367,7 @@ ctree_fit <- function(y, x, control) {
   }
   # Recode ultra-long factor response labels during tree fitting so partykit's
   # internal model.matrix(~ response - 1) never emits truncation warnings.
-  if (is.factor(resp) && any(nchar(levels(resp)) > 120L)) {
+  if (is.factor(resp) && isTRUE(any(nchar(levels(resp), type = "bytes", allowNA = TRUE) > 120L, na.rm = TRUE))) {
     levels(resp) <- paste0("L", seq_len(nlevels(resp)))
   }
   df  <- data.frame(.y = resp, x, check.names = FALSE)
@@ -400,7 +400,7 @@ prune_linear_predictors <- function(xp, cc, drop_unused_levels = FALSE) {
     if (is.factor(col)) {
       obs <- unique(col[!is.na(col)])
       if (length(obs) < 2L) return(FALSE)
-      if (any(nchar(as.character(obs)) > 120L)) return(FALSE)
+      if (isTRUE(any(nchar(as.character(obs), type = "bytes", allowNA = TRUE) > 120L, na.rm = TRUE))) return(FALSE)
       TRUE
     } else {
       TRUE

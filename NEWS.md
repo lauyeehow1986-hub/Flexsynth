@@ -1,3 +1,13 @@
+# flexsynth 0.5.8
+
+## Bug fixes
+
+Hardening patches from the Round 9 1,000-dataset open-source validation sweep (`998/1,000` passed, `0` warnings, `2` encoding errors on `v0.5.7` across TidyTuesday CSVs):
+
+* **`ctree_fit()` / `prune_linear_predictors()` (`R/methods.R`):** Uses byte-safe `nchar(..., type = "bytes", allowNA = TRUE)` with `na.rm = TRUE`, preventing `invalid multibyte string` errors on non-UTF-8/malformed categorical strings.
+* **`plot.flexsynth_diagnostics()` (`R/diagnose.R`):** Transliterates display labels safely via `iconv(..., to = "ASCII", sub = "?")` before `gsub(..., useBytes = TRUE)` and `nchar(..., type = "bytes")`, eliminating `input string ... is invalid` errors on raw non-UTF-8 CSV labels during PDF plotting.
+* **`diagnose_relational.R`:** Adds `useBytes = TRUE` to `gsub()` when constructing safe categorical level indicator names.
+
 # flexsynth 0.5.7
 
 ## Bug fixes

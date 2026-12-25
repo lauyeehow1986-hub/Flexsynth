@@ -1530,7 +1530,7 @@ plot.flexsynth_relational_diagnosis <- function(
       out[[paste0(pref, "__", col, "__entropy")]] <- f_ent
       if (!is.null(prop_mat)) {
         for (li in seq_along(top_lvls)) {
-          safe_lvl <- gsub("[^A-Za-z0-9_]", "_", top_lvls[[li]])
+          safe_lvl <- gsub("[^A-Za-z0-9_]", "_", top_lvls[[li]], useBytes = TRUE)
           out[[paste0(pref, "__", col, "__prop_", li, "_", safe_lvl)]] <- prop_mat[, li]
         }
       }
