@@ -272,6 +272,14 @@ synth_dp <- function(data, st, structure, dp, tuning, m, seed) {
     stop("DP synthesis needs at least one non-identifier column.", call. = FALSE)
   }
 
+  orig_names <- names(data)
+  sprep <- surv_prepare_table(data, vars)
+  if (isTRUE(sprep$active)) {
+    data <- sprep$data
+    vars <- sprep$synth_cols
+    dp   <- dp_expand_surv_bounds(dp, sprep)
+  }
+
   # Enforce domain contract on raw columns before row subsetting can strip custom S3 classes.
   dp_classify_columns(data, vars, dp, allow_char_setunion = TRUE)
   if (isTRUE(dp$blank_as_na)) {
@@ -521,19 +529,21 @@ synth_dp <- function(data, st, structure, dp, tuning, m, seed) {
   make_one <- function() {
     out <- dp_decode_frame(dp_sample_codes(model, n_syn), dom)
     out[[id]] <- seq_len(n_syn)
-    out[names(data)]
+    out <- surv_restore_table(out, sprep)
+    out[orig_names]
   }
   syns <- lapply(seq_len(m), function(i) make_one())
   syn <- if (m == 1L) syns[[1L]] else syns
 
-  acct <- new_dp_accounting(dp, calib, cap, n_marg_report, vars, bounded$dropped,
+  reported_vars <- surv_reported_names(vars, sprep)
+  acct <- new_dp_accounting(dp, calib, cap, n_marg_report, reported_vars, bounded$dropped,
                             domain_info, learn = learn_info, adaptive = adapt_info,
                             bayes = bayes_info, aim = aim_info,
                             estimator = if (pgm && !aim) "pgm" else "local")
   new_synth_result(
     syn = syn, m = as.integer(m), n = nrow(data),
-    method = stats::setNames(rep(paste0("dp-", dp$mechanism), length(vars)), vars),
-    structure = structure, visit_sequence = vars, fixed = character(0),
+    method = stats::setNames(rep(paste0("dp-", dp$mechanism), length(reported_vars)), reported_vars),
+    structure = structure, visit_sequence = reported_vars, fixed = character(0),
     subject = character(0), privacy = acct, seed = seed, call = NULL
   )
 }

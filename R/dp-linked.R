@@ -314,6 +314,20 @@ synth_linked_dp <- function(tables, hierarchy, dp, tuning, m, seed) {
     sec_lk_restore[[t]] <- rlist
   }
 
+  # Unpack native survival::Surv columns per table and expand any Surv bounds
+  # before domain contract checks (preserving fail-closed public bounds).
+  surv_preps <- stats::setNames(vector("list", length(order)), order)
+  for (t in order) {
+    if (identical(roles[[t]], "lookup")) next
+    vt0 <- dp_table_vars(hierarchy, t, tables_prepped)
+    sp_t <- surv_prepare_table(tables_prepped[[t]], vt0)
+    surv_preps[[t]] <- sp_t
+    if (isTRUE(sp_t$active)) {
+      tables_prepped[[t]] <- sp_t$data
+      dp <- dp_expand_surv_bounds(dp, sp_t)
+    }
+  }
+
   # Enforce domain contract on raw tables before row subsetting strips S3 classes.
   for (t in order) {
     if (identical(roles[[t]], "lookup")) next
@@ -587,6 +601,7 @@ synth_linked_dp <- function(tables, hierarchy, dp, tuning, m, seed) {
           frame[[v]] <- coerce_key_type(as.character(frame[[v]]), sec_lk_restore[[t]][[v]])
         }
         frame[[hierarchy$keys[[t]][1L]]] <- seq_len(n_root)
+        frame <- surv_restore_table(frame, surv_preps[[t]])
         syn[[t]] <- frame[names(tables[[t]])]
       } else {
         fk      <- hierarchy$fk[[t]]
@@ -677,6 +692,7 @@ synth_linked_dp <- function(tables, hierarchy, dp, tuning, m, seed) {
           codes[[t]] <- matrix(NA_integer_, length(rep_rows), 0L)
         }
         rownames(skel) <- NULL
+        skel <- surv_restore_table(skel, surv_preps[[t]])
         syn[[t]] <- skel[names(tables[[t]])]
       }
     }

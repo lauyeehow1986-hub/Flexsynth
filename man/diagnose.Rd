@@ -4,7 +4,15 @@
 \alias{diagnose}
 \title{Utility diagnostics comparing synthetic data to the real data}
 \usage{
-diagnose(real, syn, vars = NULL, propensity = "logistic", ...)
+diagnose(
+  real,
+  syn,
+  vars = NULL,
+  propensity = "logistic",
+  weights = NULL,
+  syn_weights = NULL,
+  ...
+)
 }
 \arguments{
 \item{real}{The real \code{data.frame} (or a named list of them for linked data).}
@@ -17,6 +25,13 @@ defaults to all columns present in both.}
 
 \item{propensity}{Propensity model for the pMSE, \code{"logistic"} (default) or
 \code{"cart"} (needs the \code{rpart} package).}
+
+\item{weights}{Optional positive numeric vector (or column name in \code{real})
+of survey weights for the real dataset.}
+
+\item{syn_weights}{Optional positive numeric vector (or column name in \code{syn})
+of calibration/survey weights for the synthetic dataset (e.g. from
+\code{weights(rake_weights(...))}).}
 
 \item{...}{Unused.}
 }

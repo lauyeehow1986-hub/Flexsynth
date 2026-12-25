@@ -1,3 +1,16 @@
+# flexsynth 0.7.0
+
+## New features
+
+* **Native `survival::Surv` codec (P2, zero non-base `Imports`):** Added internal `R/surv-codec.R` supporting right-, left-, counting-process (preserving strict `stop > start`), interval-censored, and competing-risks (`mstate`/`mright`/`mcounting`) `Surv` columns natively across Track A flat/longitudinal/linked synthesis, `pool_synth()` with `survival::coxph()`, Track B DP (expanding `bounds[[surv]]` vectors or component lists while failing closed under `domain = "public"` when missing), `missingness = "preserve" | "impute"`, `diagnose()` (base-R Kaplan–Meier `metric = "km"` and step KM plots), `disclosure_risk()`, and `check_feasibility()` (`< 10` observed events warning). Added `survival` to `Suggests`.
+* **Track A survey weights & exported `rake_weights()` IPF raking (P3):** Added `synth_control(weights = ...)` (column name or finite strictly positive numeric vector) wired through unit resampling, CART/forest/ctree weighted fitting and leaf donor draws, and weighted `norm`/`pmm`/`logreg`/`polyreg`/`poisson` models. Track B DP fails closed when `tuning$weights` is supplied. Exported `rake_weights()` (with `print()`, `summary()`, `as.data.frame()`, and `weights()` S3 methods) for Deming–Stephan iterative proportional fitting on 1-way proportions/counts and multi-way contingency targets, with `[floor, cap]` trimming, Kish `n_eff`/`DEFF`, and Kitagawa systematic PPS resampling (`resample = TRUE`) as budget-free post-processing for Track B. Added `weights` and `syn_weights` arguments to `diagnose()`.
+* **New vignette:** Added `vignettes/survival-and-survey-weights.Rmd` (`litedown::html_format`) and updated `_pkgdown.yml` and `README.md`.
+
+## Bug fixes
+
+* **`forest_fit()` (`R/methods.R`):** Avoided double-weighting observations in the `rpart` fallback after weighted bootstrap resampling.
+* **`norm_fit()` (`R/methods.R`) / `fill_columns()` (`R/engine-cart.R`):** Coerced `tapply()` unit-weight summaries with `as.numeric()` so 1D arrays never trigger `non-conformable arrays` in `Xc * sw`.
+
 # flexsynth 0.6.0
 
 ## New features

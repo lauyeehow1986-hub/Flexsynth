@@ -37,6 +37,7 @@ validate_synth_inputs <- function(data, structure, tuning, privacy, m) {
     stop("`data` must be a data.frame in long format.", call. = FALSE)
   }
   bad_mat <- names(data)[vapply(data, function(col) {
+    if (is_surv(col)) return(FALSE)
     d <- dim(col)
     !is.null(d) && length(d) >= 2L && d[2L] > 1L
   }, logical(1L))]

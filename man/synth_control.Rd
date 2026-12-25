@@ -18,7 +18,8 @@ synth_control(
   temporal = temporal_control(),
   parallel = FALSE,
   missingness = c("preserve", "impute"),
-  blank_as_na = FALSE
+  blank_as_na = FALSE,
+  weights = NULL
 )
 }
 \arguments{
@@ -84,6 +85,12 @@ whitespace-only strings in character and factor columns are left untouched
 as ordinary categories (still reported by \code{\link[=check_feasibility]{check_feasibility()}} and
 \code{\link[=diagnose]{diagnose()}}). If \code{TRUE}, they are converted to typed \code{NA} (and blank
 factor levels dropped) before modelling.}
+
+\item{weights}{Optional Track A survey/sampling weights: \code{NULL} (default), a
+single column name in \code{data}, or a finite strictly positive numeric vector
+of length \code{nrow(data)}. Used for weighted unit resampling, weighted model
+fitting, and weighted leaf donor sampling. Rejected under Track B DP
+(use \code{\link[=rake_weights]{rake_weights()}} on synthetic output with public margins instead).}
 }
 \value{
 An object of class \code{synth_control} (a validated list).

@@ -18,7 +18,7 @@ common_columns <- function(real, syn) {
 
 # --- per-variable (marginal) comparison -----------------------------------
 
-# Kolmogorov-Smirnov style max ECDF gap between two numeric samples.
+# Kolmogorov-Smirnov style max ECDF gap between two numeric samples (optionally weighted).
 ecdf_gap <- function(xr, xs) {
   xr <- xr[!is.na(xr)]; xs <- xs[!is.na(xs)]
   if (!length(xr) || !length(xs)) return(NA_real_)
@@ -26,7 +26,26 @@ ecdf_gap <- function(xr, xs) {
   max(abs(stats::ecdf(xr)(grid) - stats::ecdf(xs)(grid)))
 }
 
-# Total variation distance between two categorical distributions.
+ecdf_gap_w <- function(xr, xs, wr = NULL, ws = NULL) {
+  if (is.null(wr) && is.null(ws)) return(ecdf_gap(xr, xs))
+  ok_r <- !is.na(xr)
+  ok_s <- !is.na(xs)
+  if (!any(ok_r) || !any(ok_s)) return(NA_real_)
+  xr <- xr[ok_r]; xs <- xs[ok_s]
+  wr <- if (is.null(wr)) rep(1, length(xr)) else wr[ok_r]
+  ws <- if (is.null(ws)) rep(1, length(xs)) else ws[ok_s]
+  w_ecdf <- function(x, w, g) {
+    ord <- order(x)
+    xo <- x[ord]; wo <- w[ord]
+    cw <- cumsum(wo) / sum(wo)
+    idx <- findInterval(g, xo)
+    ifelse(idx == 0L, 0, cw[idx])
+  }
+  grid <- sort(unique(c(xr, xs)))
+  max(abs(w_ecdf(xr, wr, grid) - w_ecdf(xs, ws, grid)))
+}
+
+# Total variation distance between two categorical distributions (optionally weighted).
 tv_distance <- function(xr, xs) {
   xr <- as.character(xr); xs <- as.character(xs)
   lev <- union(unique(xr), unique(xs))
@@ -35,20 +54,67 @@ tv_distance <- function(xr, xs) {
   0.5 * sum(abs(pr - ps))
 }
 
-univariate_diagnostics <- function(real, syn, vars) {
+tv_distance_w <- function(xr, xs, wr = NULL, ws = NULL) {
+  if (is.null(wr) && is.null(ws)) return(tv_distance(xr, xs))
+  xr <- as.character(xr); xs <- as.character(xs)
+  wr <- if (is.null(wr)) rep(1, length(xr)) else as.numeric(wr)
+  ws <- if (is.null(ws)) rep(1, length(xs)) else as.numeric(ws)
+  lev <- union(unique(xr), unique(xs))
+  wprop <- function(x, w) {
+    s <- as.numeric(tapply(w, factor(x, levels = lev), sum))
+    s[is.na(s)] <- 0
+    s / sum(s)
+  }
+  0.5 * sum(abs(wprop(xr, wr) - wprop(xs, ws)))
+}
+
+univariate_diagnostics <- function(real, syn, vars, wr = NULL, ws = NULL) {
+  w_mean <- function(x, w) {
+    ok <- !is.na(x)
+    if (!any(ok)) return(NA_real_)
+    if (is.null(w)) mean(x[ok]) else sum(w[ok] * x[ok]) / sum(w[ok])
+  }
+  w_sd <- function(x, w) {
+    ok <- !is.na(x)
+    if (sum(ok) < 2L) return(NA_real_)
+    if (is.null(w)) stats::sd(x[ok]) else weighted_sd(x[ok], w[ok])
+  }
   rows <- lapply(vars, function(v) {
     xr <- real[[v]]; xs <- syn[[v]]
-    if (is_temporal(xr)) {
+    if (is_surv(xr) && is_surv(xs)) {
+      sp <- surv_spec(xr)
+      mr <- unclass(xr); ms <- unclass(xs)
+      tcol <- if (sp$ncol == 3L) 2L else 1L
+      scol <- sp$ncol
+      tr <- as.numeric(mr[, tcol]); tr[surv_is_na(xr)] <- NA_real_
+      ts <- as.numeric(ms[, tcol]); ts[surv_is_na(xs)] <- NA_real_
+      dist <- if (sp$type %in% c("right", "mright", "mstate")) {
+        km_curve_gap(xr, xs)
+      } else {
+        ecdf_gap_w(tr, ts, wr, ws)
+      }
+      data.frame(
+        variable  = v,
+        type      = "survival",
+        real_mean = w_mean(tr, wr),
+        syn_mean  = w_mean(ts, ws),
+        real_sd   = w_sd(tr, wr),
+        syn_sd    = w_sd(ts, ws),
+        distance  = dist,
+        metric    = if (sp$type %in% c("right", "mright", "mstate")) "km" else "ks",
+        stringsAsFactors = FALSE
+      )
+    } else if (is_temporal(xr)) {
       nr <- temporal_to_numeric(xr)
       ns <- temporal_to_numeric(xs)
       data.frame(
         variable  = v,
         type      = "temporal",
-        real_mean = mean(nr, na.rm = TRUE),
-        syn_mean  = mean(ns, na.rm = TRUE),
-        real_sd   = stats::sd(nr, na.rm = TRUE),
-        syn_sd    = stats::sd(ns, na.rm = TRUE),
-        distance  = ecdf_gap(nr, ns),
+        real_mean = w_mean(nr, wr),
+        syn_mean  = w_mean(ns, ws),
+        real_sd   = w_sd(nr, wr),
+        syn_sd    = w_sd(ns, ws),
+        distance  = ecdf_gap_w(nr, ns, wr, ws),
         metric    = "ks",
         stringsAsFactors = FALSE
       )
@@ -58,11 +124,11 @@ univariate_diagnostics <- function(real, syn, vars) {
       data.frame(
         variable  = v,
         type      = "numeric",
-        real_mean = mean(xr, na.rm = TRUE),
-        syn_mean  = mean(xs, na.rm = TRUE),
-        real_sd   = stats::sd(xr, na.rm = TRUE),
-        syn_sd    = stats::sd(xs, na.rm = TRUE),
-        distance  = ecdf_gap(xr, xs),          # KS statistic in [0, 1]
+        real_mean = w_mean(xr, wr),
+        syn_mean  = w_mean(xs, ws),
+        real_sd   = w_sd(xr, wr),
+        syn_sd    = w_sd(xs, ws),
+        distance  = ecdf_gap_w(xr, xs, wr, ws),
         metric    = "ks",
         stringsAsFactors = FALSE
       )
@@ -72,7 +138,7 @@ univariate_diagnostics <- function(real, syn, vars) {
         type      = if (is.logical(xr)) "logical" else "categorical",
         real_mean = NA_real_, syn_mean = NA_real_,
         real_sd   = NA_real_, syn_sd   = NA_real_,
-        distance  = tv_distance(xr, xs),       # total variation in [0, 1]
+        distance  = tv_distance_w(xr, xs, wr, ws),
         metric    = "tvd",
         stringsAsFactors = FALSE
       )
@@ -83,7 +149,7 @@ univariate_diagnostics <- function(real, syn, vars) {
 
 # --- correlation structure ------------------------------------------------
 
-correlation_diagnostics <- function(real, syn, vars) {
+correlation_diagnostics <- function(real, syn, vars, wr = NULL, ws = NULL) {
   num <- vars[vapply(vars, function(v) is_ordered_continuous(real[[v]]), logical(1))]
   if (length(num) < 2L) return(NULL)
   to_num_df <- function(df) {
@@ -91,8 +157,14 @@ correlation_diagnostics <- function(real, syn, vars) {
       if (is_temporal(df[[v]])) temporal_to_numeric(df[[v]]) else as.numeric(df[[v]]))
     as.data.frame(stats::setNames(cols, num))
   }
-  cr <- suppressWarnings(stats::cor(to_num_df(real), use = "pairwise.complete.obs"))
-  cs <- suppressWarnings(stats::cor(to_num_df(syn),  use = "pairwise.complete.obs"))
+  cor_one <- function(df_n, w) {
+    if (is.null(w)) return(suppressWarnings(stats::cor(df_n, use = "pairwise.complete.obs")))
+    cc <- stats::complete.cases(df_n)
+    if (sum(cc) < 3L) return(suppressWarnings(stats::cor(df_n, use = "pairwise.complete.obs")))
+    suppressWarnings(stats::cov.wt(df_n[cc, , drop = FALSE], wt = w[cc], cor = TRUE)$cor)
+  }
+  cr <- cor_one(to_num_df(real), wr)
+  cs <- cor_one(to_num_df(syn),  ws)
   ut <- upper.tri(cr)
   diff <- (cr - cs)[ut]
   diff <- diff[is.finite(diff)]
@@ -166,9 +238,9 @@ pmse_diagnostics <- function(real, syn, vars, propensity = "logistic") {
     logical(1))]
   if (!length(keep)) return(NULL)
 
-  r_sub <- real[keep]
-  s_sub <- syn[keep]
-  for (v in keep) {
+  r_sub <- surv_unpack_df(real, keep)
+  s_sub <- surv_unpack_df(syn, keep)
+  for (v in names(r_sub)) {
     if (is_temporal(r_sub[[v]]) || is_temporal(s_sub[[v]])) {
       r_sub[[v]] <- temporal_to_numeric(r_sub[[v]])
       s_sub[[v]] <- temporal_to_numeric(s_sub[[v]])
@@ -241,15 +313,21 @@ pmse_diagnostics <- function(real, syn, vars, propensity = "logistic") {
 
 # --- missingness & blank-string diagnostics -------------------------------
 
-missingness_diagnostics <- function(real, syn, vars) {
+missingness_diagnostics <- function(real, syn, vars, wr = NULL, ws = NULL) {
+  w_rate <- function(flag, w) {
+    if (!length(flag)) return(NA_real_)
+    if (is.null(w)) mean(flag) else sum(w * flag) / sum(w)
+  }
   rows <- lapply(vars, function(v) {
     xr <- real[[v]]; xs <- syn[[v]]
-    r_na <- if (length(xr)) mean(is.na(xr)) else NA_real_
-    s_na <- if (length(xs)) mean(is.na(xs)) else NA_real_
+    r_flag <- if (is_surv(xr)) surv_is_na(xr) else is.na(xr)
+    s_flag <- if (is_surv(xs)) surv_is_na(xs) else is.na(xs)
+    r_na <- w_rate(r_flag, wr)
+    s_na <- w_rate(s_flag, ws)
     r_bl <- if (length(xr) && (is.character(xr) || is.factor(xr)))
-      mean(is_blank_string(xr)) else 0
+      w_rate(is_blank_string(xr), wr) else 0
     s_bl <- if (length(xs) && (is.character(xs) || is.factor(xs)))
-      mean(is_blank_string(xs)) else 0
+      w_rate(is_blank_string(xs), ws) else 0
     data.frame(
       variable        = v,
       real_na_rate    = r_na,
@@ -262,8 +340,8 @@ missingness_diagnostics <- function(real, syn, vars) {
     )
   })
   tbl <- do.call(rbind, rows)
-  r_comp <- if (nrow(real)) mean(stats::complete.cases(real[vars])) else NA_real_
-  s_comp <- if (nrow(syn))  mean(stats::complete.cases(syn[vars]))  else NA_real_
+  r_comp <- if (nrow(real)) w_rate(stats::complete.cases(real[vars]), wr) else NA_real_
+  s_comp <- if (nrow(syn))  w_rate(stats::complete.cases(syn[vars]), ws)  else NA_real_
 
   na_cols <- vars[tbl$real_na_rate > 0 | tbl$syn_na_rate > 0]
   na_cols <- na_cols[!is.na(na_cols)]
@@ -277,9 +355,11 @@ missingness_diagnostics <- function(real, syn, vars) {
       names(rates) <- tbl$variable
       na_cols <- names(sort(rates[na_cols], decreasing = TRUE))[seq_len(16L)]
     }
-    pr <- do.call(paste0, lapply(na_cols, function(v) as.integer(is.na(real[[v]]))))
-    ps <- do.call(paste0, lapply(na_cols, function(v) as.integer(is.na(syn[[v]]))))
-    tv_distance(pr, ps)
+    pr <- do.call(paste0, lapply(na_cols, function(v)
+      as.integer(if (is_surv(real[[v]])) surv_is_na(real[[v]]) else is.na(real[[v]]))))
+    ps <- do.call(paste0, lapply(na_cols, function(v)
+      as.integer(if (is_surv(syn[[v]])) surv_is_na(syn[[v]]) else is.na(syn[[v]]))))
+    tv_distance_w(pr, ps, wr, ws)
   }
 
   list(
@@ -333,6 +413,11 @@ missingness_diagnostics <- function(real, syn, vars) {
 #'   defaults to all columns present in both.
 #' @param propensity Propensity model for the pMSE, `"logistic"` (default) or
 #'   `"cart"` (needs the `rpart` package).
+#' @param weights Optional positive numeric vector (or column name in `real`)
+#'   of survey weights for the real dataset.
+#' @param syn_weights Optional positive numeric vector (or column name in `syn`)
+#'   of calibration/survey weights for the synthetic dataset (e.g. from
+#'   `weights(rake_weights(...))`).
 #' @param ... Unused.
 #'
 #' @return A `flexsynth_diagnostics` object (or a `flexsynth_diagnostics_list`
@@ -347,7 +432,8 @@ missingness_diagnostics <- function(real, syn, vars) {
 #' )
 #' res <- synth(df, ~ id, seed = 1)
 #' diagnose(df, res)
-diagnose <- function(real, syn, vars = NULL, propensity = "logistic", ...) {
+diagnose <- function(real, syn, vars = NULL, propensity = "logistic",
+                     weights = NULL, syn_weights = NULL, ...) {
   if (!is.character(propensity) || length(propensity) != 1L ||
       is.na(propensity) || !propensity %in% c("logistic", "cart"))
     stop("`propensity` must be either \"logistic\" or \"cart\".", call. = FALSE)
@@ -401,13 +487,17 @@ diagnose <- function(real, syn, vars = NULL, propensity = "logistic", ...) {
   }
   if (!length(cols)) stop("`real` and `syn` share no columns.", call. = FALSE)
 
+  wr <- resolve_row_weights(real, weights)$w
+  ws <- resolve_row_weights(syn, syn_weights)$w
+
   structure(
     list(
-      univariate  = univariate_diagnostics(real, syn, cols),
-      correlation = correlation_diagnostics(real, syn, cols),
+      univariate  = univariate_diagnostics(real, syn, cols, wr = wr, ws = ws),
+      correlation = correlation_diagnostics(real, syn, cols, wr = wr, ws = ws),
       association = association_diagnostics(real, syn, cols),
       pmse        = pmse_diagnostics(real, syn, cols, propensity),
-      missingness = missingness_diagnostics(real, syn, cols),
+      missingness = missingness_diagnostics(real, syn, cols, wr = wr, ws = ws),
+      weighted    = !is.null(wr) || !is.null(ws),
       vars        = cols,
       n_real      = nrow(real),
       n_syn       = nrow(syn),
@@ -531,7 +621,23 @@ plot.flexsynth_diagnostics <- function(x, vars = NULL, max_panels = 12L, ...) {
   cs <- grDevices::adjustcolor("#d62728", alpha.f = 0.5)   # synthetic
   for (v in vv) {
     xr <- x$real[[v]]; xs <- x$syn[[v]]
-    if (is_temporal(xr)) {
+    if (is_surv(xr) && is_surv(xs)) {
+      sp <- surv_spec(xr)
+      mr <- unclass(xr); ms <- unclass(xs)
+      tcol <- if (sp$ncol == 3L) 2L else 1L
+      scol <- sp$ncol
+      nr <- !surv_is_na(xr); ns <- !surv_is_na(xs)
+      if (!any(nr) || !any(ns)) {
+        plot_empty(v)
+        next
+      }
+      kr <- km_curve_points(mr[nr, tcol], mr[nr, scol])
+      ks <- km_curve_points(ms[ns, tcol], ms[ns, scol])
+      xrng <- range(c(0, kr$time, ks$time), finite = TRUE)
+      graphics::plot(xrng, c(0, 1), type = "n", xlab = v, ylab = "S(t)", main = v)
+      graphics::lines(c(0, kr$time), c(1, kr$surv), type = "s", col = "#1f77b4", lwd = 2)
+      graphics::lines(c(0, ks$time), c(1, ks$surv), type = "s", col = "#d62728", lwd = 2, lty = 2)
+    } else if (is_temporal(xr)) {
       nr <- temporal_to_numeric(xr); ns <- temporal_to_numeric(xs)
       nr <- nr[is.finite(nr)]; ns <- ns[is.finite(ns)]
       if (length(nr) < 2L || length(ns) < 2L) {

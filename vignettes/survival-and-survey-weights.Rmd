@@ -1,0 +1,180 @@
+---
+title: "Native Survival (`Surv`) Outcomes and Survey Weight Calibration"
+author: "flexsynth authors"
+date: "`r Sys.Date()`"
+output:
+  litedown::html_format:
+    meta:
+      css: ["@default", "@prism-xcode"]
+    options:
+      toc: true
+      number_sections: true
+      embed_resources: true
+vignette: >
+  %\VignetteEngine{litedown::vignette}
+  %\VignetteIndexEntry{Native Survival (Surv) Outcomes and Survey Weight Calibration}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, setup, include = FALSE}
+has_rpart <- requireNamespace("rpart", quietly = TRUE)
+has_surv  <- requireNamespace("survival", quietly = TRUE)
+synth_method <- if (has_rpart) "cart" else "sample"
+set.seed(2027)
+
+litedown::reactor(
+  echo       = TRUE,
+  comment    = "#>",
+  collapse   = TRUE,
+  fig.width  = 7.5,
+  fig.height = 4.6,
+  fig.align  = "center"
+)
+
+library(flexsynth)
+```
+
+## Overview
+
+Version `0.7.0` adds two core biostatistics and official-statistics
+capabilities while preserving `flexsynth`'s base-R `Imports` purity:
+
+1. **Native `survival::Surv` codec (P2):** Pass right-, left-, interval-,
+   counting-process, or competing-risks `Surv` columns directly to `synth()`,
+   `synth_linked()`, `diagnose()`, `disclosure_risk()`, and
+   `check_feasibility()` with zero manual unpacking.
+2. **Survey weights & IPF raking (P3):** Use `synth_control(weights = ...)`
+   for Track A weighted synthesis and `diagnose(..., weights = ...)` for
+   weighted evaluation, or call the exported `rake_weights()` to calibrate any
+   Track A or Track B synthetic table to public population control totals.
+
+All examples below use **fully simulated** data — no real patient records.
+
+## Native `survival::Surv` synthesis & pooled Cox inference
+
+```{r surv-demo, eval = has_surv}
+n <- 200L
+trt <- rbinom(n, 1L, 0.5)
+age <- round(rnorm(n, 62, 9))
+t_ev <- pmax(1, round(rexp(n, rate = exp(-4.2 + 0.65 * trt + 0.02 * (age - 60)))))
+ev   <- rbinom(n, 1L, 0.72)
+
+df_surv <- data.frame(
+  id   = seq_len(n),
+  age  = age,
+  trt  = factor(trt, levels = c(0, 1), labels = c("ctrl", "trt")),
+  surv = survival::Surv(t_ev, ev)
+)
+
+# Check feasibility (flags < 10 events if too sparse)
+check_feasibility(df_surv, ~ id)$verdict
+
+# Synthesise m = 3 replicates natively preserving Surv class & attributes
+res_m <- synth(df_surv, ~ id, method = synth_method, m = 3L, seed = 101)
+syn1 <- res_m$syn[[1L]]
+class(syn1$surv)
+attr(syn1$surv, "type")
+
+# Pool Cox regression estimates across synthetic replicates
+cox_fn <- function(d) survival::coxph(surv ~ trt + age, data = d)
+pl_syn <- pool_synth(res_m, cox_fn)
+compare_estimates(df_surv, res_m, cox_fn)
+```
+
+`diagnose()` automatically evaluates right-censored `Surv` outcomes using the
+maximum absolute difference between Kaplan–Meier survival curves (`metric = "km"`)
+and plots overlaid step curves with `plot()`:
+
+```{r surv-diagnose, eval = has_surv, fig.cap = "Kaplan-Meier survival curve comparison (real vs synthetic)."}
+dg <- diagnose(df_surv, syn1, vars = c("age", "trt", "surv"))
+dg$univariate
+plot(dg, vars = "surv")
+```
+
+### Track B differentially private `Surv` synthesis
+
+Track B expands `Surv` columns into status factors and numeric time/duration
+components, applying exact $(\varepsilon, \delta)$-DP accounting and failing
+closed whenever `domain = "public"` omits bounds:
+
+```{r surv-dp, eval = has_surv}
+dp_surv <- dp_control(
+  epsilon    = 3.0,
+  delta      = 1e-5,
+  mechanism  = "gaussian",
+  dependence = "tree",
+  bins       = 6L,
+  domain     = "public",
+  bounds     = list(age = c(30, 95), surv = c(0, 400))
+)
+res_dp_surv <- synth(df_surv, ~ id, privacy = dp_surv, seed = 202)
+syn_dp_surv <- as.data.frame(res_dp_surv)
+class(syn_dp_surv$surv)
+res_dp_surv$privacy
+```
+
+## Track A survey-weighted synthesis
+
+When sampling weights represent a target population, pass a column name or
+positive numeric vector via `synth_control(weights = ...)`. Weights drive unit
+resampling, tree/GLM fitting, and leaf donor sampling:
+
+```{r weighted-synth}
+nw <- 240L
+stratum <- factor(rep(c("under", "over"), each = nw / 2L),
+                  levels = c("under", "over"))
+score <- ifelse(stratum == "under", rnorm(nw, 40, 8), rnorm(nw, 70, 8))
+sw <- ifelse(stratum == "under", 4, 1)
+
+df_w <- data.frame(id = seq_len(nw), stratum = stratum, score = score, sw = sw)
+
+res_w <- synth(
+  df_w, ~ id, method = synth_method,
+  tuning = synth_control(weights = "sw"),
+  seed = 303
+)
+syn_w <- as.data.frame(res_w)
+
+# Compare unweighted vs weighted diagnostics against the weighted real target
+diagnose(df_w, syn_w, vars = c("stratum", "score"))$univariate[, c("variable", "metric", "distance")]
+diagnose(df_w, syn_w, vars = c("stratum", "score"), weights = "sw")$univariate[, c("variable", "metric", "distance")]
+```
+
+## Post-synthesis IPF raking with `rake_weights()`
+
+For Track B DP synthetic data, **input weights are rejected** (per-person
+weights would violate unweighted sensitivity accounting). Instead, calibrate
+synthetic output post-hoc against **public** population margins via
+`rake_weights()` — pure budget-free post-processing:
+
+```{r rake-dp}
+n_r <- 300L
+pop_df <- data.frame(
+  id      = seq_len(n_r),
+  sex     = factor(sample(c("F", "M"), n_r, TRUE, prob = c(0.40, 0.60)), levels = c("F", "M")),
+  age_grp = factor(sample(c("18-39", "40-64", "65+"), n_r, TRUE, prob = c(0.25, 0.50, 0.25)),
+                   levels = c("18-39", "40-64", "65+"))
+)
+
+dp_pop <- dp_control(epsilon = 3.0, delta = 1e-5, mechanism = "gaussian")
+syn_dp <- synth(pop_df, ~ id, privacy = dp_pop, seed = 404)
+
+# Public target control proportions
+targets <- list(
+  sex     = c(F = 0.52, M = 0.48),
+  age_grp = c("18-39" = 0.30, "40-64" = 0.45, "65+" = 0.25)
+)
+
+rk <- rake_weights(syn_dp, targets, floor = 0.3, cap = 3.0)
+summary(rk)
+
+# Produce an unweighted calibrated table via systematic PPS resampling
+cal_df <- as.data.frame(rake_weights(syn_dp, targets, resample = TRUE, n = 300L, seed = 505))
+prop.table(table(cal_df$sex))
+```
+
+## Further reading
+
+- `vignette("valid-inference")` — pooled inference across `m` synthetic replicates
+- `vignette("feasibility-and-sample-size")` — pre-synthesis feasibility, missingness, and blank strings
+- `vignette("differential-privacy")` — Track B mechanisms and exact budget accounting

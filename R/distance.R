@@ -6,7 +6,16 @@
 distance_scales <- function(ref, vars) {
   stats::setNames(lapply(vars, function(v) {
     x <- ref[[v]]
-    if (is_ordered_continuous(x)) {
+    if (is_surv(x)) {
+      m <- unclass(x)
+      sp <- surv_spec(x)
+      tcol <- if (sp$ncol == 3L) 2L else 1L
+      tv <- as.numeric(m[, tcol])
+      tv[surv_is_na(x)] <- NA_real_
+      rng <- suppressWarnings(diff(range(tv, na.rm = TRUE)))
+      list(type = "survival", temporal = FALSE, tcol = tcol, scol = sp$ncol,
+           range = if (is.finite(rng) && rng > 0) rng else 1)
+    } else if (is_ordered_continuous(x)) {
       xv <- if (is_temporal(x)) temporal_to_numeric(x) else as.numeric(x)
       rng <- suppressWarnings(diff(range(xv, na.rm = TRUE)))
       list(type = "numeric", temporal = is_temporal(x),
@@ -38,7 +47,14 @@ nn_distance <- function(a, b, vars, scales, exclude_self = FALSE) {
       s  <- scales[[j]]
       av <- acols[[j]][i]
       bv <- bcols[[j]]
-      if (identical(s$type, "numeric")) {
+      if (identical(s$type, "survival")) {
+        am <- unclass(acols[[j]]); bm <- unclass(bcols[[j]])
+        at <- as.numeric(am[i, s$tcol]); bt <- as.numeric(bm[, s$tcol])
+        ast <- am[i, s$scol]; bst <- bm[, s$scol]
+        dt <- pmin(abs(bt - at) / s$range, 1)
+        ds <- as.numeric(bst != ast)
+        dj <- 0.5 * dt + 0.5 * ds
+      } else if (identical(s$type, "numeric")) {
         dj <- abs(bv - av) / s$range
       } else {
         dj <- as.numeric(as.character(bv) != as.character(av))

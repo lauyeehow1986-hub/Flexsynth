@@ -90,15 +90,22 @@ synth <- function(data,
                   "private synthesis (Track B). Rejection sampling would leak ",
                   "the constraint's data-dependent acceptance."), call. = FALSE)
     }
+    if (!is.null(tuning$weights)) {
+      stop(paste0("synth(): `tuning$weights` are not supported under differentially ",
+                  "private synthesis (Track B). Use rake_weights() on the synthetic ",
+                  "output with public population margins instead (budget-free post-processing)."),
+           call. = FALSE)
+    }
     return(synth_dp(data, st, structure, privacy, tuning, m, seed))
   }
 
   rules <- normalise_constraints(constraints, data)
+  rw <- resolve_row_weights(data, tuning$weights)
 
   if (!is.null(seed)) set.seed(seed)
 
   fixed_cols <- st$nested
-  synth_cols <- setdiff(names(data), st$vars)
+  synth_cols <- setdiff(names(data), c(st$vars, rw$col))
 
   vs <- tuning$visit_sequence
   if (!is.null(vs)) {
@@ -117,6 +124,10 @@ synth <- function(data,
   ## missingness is preserved and conditional on the other variables without
   ## cascading through predictors. Indicators are stripped from the output.
   orig_names <- names(data)
+  if (length(rw$col)) data[[rw$col]] <- NULL
+  sprep      <- surv_prepare_table(data, synth_cols)
+  data       <- sprep$data
+  synth_cols <- sprep$synth_cols
   if (isTRUE(tuning$blank_as_na)) {
     data <- normalise_blank_strings(data, synth_cols)
   }
@@ -156,9 +167,13 @@ synth <- function(data,
   gen_one <- function() {
     syn <- synthesise_once(data, st, subj_cols, time_cols, fixed_cols,
                            methods, tuning, na_map, tprep = tprep,
-                           mono_cols = mono_cols)
+                           mono_cols = mono_cols, row_weights = rw$w)
     syn <- impose_missingness(syn, na_map, mode = tuning$missingness %||% "preserve")
     syn <- temporal_restore_table(syn, tprep)
+    syn <- surv_restore_table(syn, sprep)
+    if (length(rw$col)) {
+      syn[[rw$col]] <- rep(sum(rw$w) / max(1L, nrow(syn)), nrow(syn))
+    }
     syn[orig_names]                             # original columns / order
   }
   gen_fun <- if (is.null(rules)) gen_one
@@ -166,11 +181,12 @@ synth <- function(data,
   syns <- run_replicates(m, gen_fun, tuning, seed)
   syn <- if (m == 1L) syns[[1L]] else syns
 
-  reported <- setdiff(synth_cols, ind_names)    # hide indicators from metadata
+  reported <- surv_reported_names(setdiff(synth_cols, ind_names), sprep)
   new_synth_result(
-    syn = syn, m = as.integer(m), n = nrow(data), method = methods[reported],
+    syn = syn, m = as.integer(m), n = nrow(data), method = methods[intersect(reported, names(methods))],
     structure = structure, visit_sequence = reported, fixed = fixed_cols,
-    subject = setdiff(subj_cols, ind_names), privacy = NULL, seed = seed,
+    subject = surv_reported_names(setdiff(subj_cols, ind_names), sprep),
+    privacy = NULL, seed = seed,
     call = match.call(), proper = isTRUE(tuning$proper)
   )
 }

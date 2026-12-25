@@ -282,6 +282,9 @@ synth_root_table <- function(data, st, method, control, drop_helpers = TRUE) {
   if (!is.null(vs)) {
     synth_cols <- c(intersect(vs, synth_cols), setdiff(synth_cols, vs))
   }
+  sprep      <- surv_prepare_table(data, synth_cols)
+  data       <- sprep$data
+  synth_cols <- sprep$synth_cols
   if (isTRUE(control$blank_as_na)) {
     data <- normalise_blank_strings(data, synth_cols)
   }
@@ -315,6 +318,7 @@ synth_root_table <- function(data, st, method, control, drop_helpers = TRUE) {
                          mono_cols = mono_cols)
   syn <- impose_missingness(syn, na_map, mode = control$missingness %||% "preserve")
   syn <- temporal_restore_table(syn, tprep)
+  syn <- surv_restore_table(syn, sprep)
   if (drop_helpers) syn[orig_names] else syn
 }
 
@@ -398,6 +402,10 @@ synth_child_table <- function(tname, child_real, parent_real, parent_syn,
   non_var_keys <- unique(c(keys_child, fk_cols, dia_fk_cols, sec_fk_cols))
   child_vars <- setdiff(names(child_real), non_var_keys)
 
+  orig_child_names <- names(child_real)
+  sprep      <- surv_prepare_table(child_real, child_vars)
+  child_real <- sprep$data
+  child_vars <- sprep$synth_cols
   if (isTRUE(control$blank_as_na)) {
     child_real <- normalise_blank_strings(child_real, child_vars)
   }
@@ -554,9 +562,10 @@ synth_child_table <- function(tname, child_real, parent_real, parent_syn,
     skel <- impose_missingness(skel, na_map, mode = control$missingness %||% "preserve")
     skel <- temporal_restore_table(skel, tprep, parent_syn = parent_syn,
                                    rep_rows = rep_rows)
+    skel <- surv_restore_table(skel, sprep)
   }
 
-  out <- skel[names(child_real)]                       # drop helpers, restore order
+  out <- skel[orig_child_names]                       # drop helpers, restore order
   rownames(out) <- NULL
   out
 }

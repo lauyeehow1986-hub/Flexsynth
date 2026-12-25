@@ -90,6 +90,18 @@ It ships **two engines behind one interface**:
   (or a column-name vector) to reserve a dedicated DP-accounted `NA` cell
   decoded back to typed `NA`s. Blank/whitespace strings stay untouched unless
   `blank_as_na = TRUE` is explicitly set in `synth_control()` / `dp_control()`.
+- **Native survival (`Surv`) outcomes.** Right-, left-, interval-,
+  counting-process, and competing-risks `survival::Surv` columns synthesize
+  natively across Track A, Track B DP (with fail-closed public bounds),
+  longitudinal, and linked tables (`metric = "km"` Kaplan–Meier distance in
+  `diagnose()`, step KM plots, survival-aware DCR in `disclosure_risk()`, and
+  low-event checks in `check_feasibility()`), with zero non-base `Imports`.
+- **Survey weights & IPF raking.** Track A accepts
+  `synth_control(weights = ...)` (column name or positive vector) for weighted
+  resampling and model fitting; `diagnose(..., weights = ..., syn_weights = ...)`
+  scores weighted utility. Exported `rake_weights()` calibrates any Track A or
+  Track B synthetic table to public marginal/joint targets via iterative
+  proportional fitting (with optional trimming and systematic PPS resampling).
 - **Performance.** Optional `data.table` fast-path and parallel replicates
   (`synth_control(parallel = TRUE)`) with reproducible L'Ecuyer streams.
 

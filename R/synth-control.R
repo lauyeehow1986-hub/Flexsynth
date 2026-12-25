@@ -55,6 +55,11 @@
 #'   as ordinary categories (still reported by [check_feasibility()] and
 #'   [diagnose()]). If `TRUE`, they are converted to typed `NA` (and blank
 #'   factor levels dropped) before modelling.
+#' @param weights Optional Track A survey/sampling weights: `NULL` (default), a
+#'   single column name in `data`, or a finite strictly positive numeric vector
+#'   of length `nrow(data)`. Used for weighted unit resampling, weighted model
+#'   fitting, and weighted leaf donor sampling. Rejected under Track B DP
+#'   (use [rake_weights()] on synthetic output with public margins instead).
 #'
 #' @return An object of class `synth_control` (a validated list).
 #' @export
@@ -74,7 +79,8 @@ synth_control <- function(visit_sequence = NULL,
                           temporal = temporal_control(),
                           parallel = FALSE,
                           missingness = c("preserve", "impute"),
-                          blank_as_na = FALSE) {
+                          blank_as_na = FALSE,
+                          weights = NULL) {
   count_model <- match.arg(count_model)
   missingness <- match.arg(missingness)
   temporal <- normalise_temporal_control(temporal)
@@ -115,6 +121,17 @@ synth_control <- function(visit_sequence = NULL,
   if (!is.logical(blank_as_na) || length(blank_as_na) != 1L || is.na(blank_as_na)) {
     stop("`blank_as_na` must be a single TRUE/FALSE.", call. = FALSE)
   }
+  if (!is.null(weights)) {
+    ok_w_col <- is.character(weights) && length(weights) == 1L &&
+      !is.na(weights) && nzchar(weights)
+    ok_w_vec <- is.numeric(weights) && length(weights) >= 1L &&
+      all(is.finite(weights)) && all(weights > 0)
+    if (!ok_w_col && !ok_w_vec) {
+      stop("`weights` must be NULL, a single non-empty column name, or a finite strictly positive numeric vector.",
+           call. = FALSE)
+    }
+    if (ok_w_vec) weights <- as.numeric(weights)
+  }
 
   structure(
     list(
@@ -131,7 +148,8 @@ synth_control <- function(visit_sequence = NULL,
       temporal = temporal,
       parallel = parallel,
       missingness = missingness,
-      blank_as_na = blank_as_na
+      blank_as_na = blank_as_na,
+      weights = weights
     ),
     class = "synth_control"
   )
@@ -148,6 +166,10 @@ print.synth_control <- function(x, ...) {
   cat("  smoothing        :", if (isTRUE(x$smoothing)) "all numeric" else fmt(x$smoothing), "\n")
   cat("  missingness      :", x$missingness %||% "preserve", "\n")
   cat("  blank_as_na      :", isTRUE(x$blank_as_na), "\n")
+  cat("  weights          :",
+      if (is.null(x$weights)) "none"
+      else if (is.character(x$weights)) paste0("column '", x$weights, "'")
+      else paste0("vector (n=", length(x$weights), ")"), "\n")
   cat("  predictor_matrix :", if (is.null(x$predictor_matrix)) "default" else "custom", "\n")
   cat("  cart params      :", length(x$cart), "\n")
   cat("  forest params    :", length(x$forest), "\n")

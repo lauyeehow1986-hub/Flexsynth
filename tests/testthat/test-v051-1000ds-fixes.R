@@ -152,13 +152,11 @@ test_that("validate_synth_inputs() rejects multi-column matrix/array columns wit
     "multi-column matrix/array"
   )
 
-  # Surv-like 2-column matrix column
+  # Surv-like 2-column matrix column is now natively supported (v0.7.0)
   s_like <- matrix(c(1:20, rep(c(0, 1), 10L)), ncol = 2L, dimnames = list(NULL, c("time", "status")))
   class(s_like) <- "Surv"
   df_surv <- data.frame(id = 1:20, x = rnorm(20))
   df_surv$surv_obj <- I(s_like)
-  expect_error(
-    synth(df_surv, ~ id, method = "cart"),
-    "multi-column matrix/array"
-  )
+  res_surv <- synth(df_surv, ~ id, method = "cart", seed = 1)
+  expect_true(inherits(as.data.frame(res_surv)$surv_obj, "Surv"))
 })

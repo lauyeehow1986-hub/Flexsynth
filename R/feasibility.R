@@ -187,7 +187,7 @@
 
   rows <- lapply(cols, function(cn) {
     v <- df[[cn]]
-    n_na <- as.integer(sum(is.na(v)))
+    n_na <- if (is_surv(v)) as.integer(sum(surv_is_na(v))) else as.integer(sum(is.na(v)))
     n_bl <- if (is.character(v) || is.factor(v)) as.integer(sum(is_blank_string(v))) else 0L
     data.frame(
       variable   = cn,
@@ -225,7 +225,10 @@
   min_ov <- as.integer(n)
   sparse_pairs <- character(0)
   if (length(na_cols) && length(cols) >= 2L) {
-    obs_mat <- lapply(cols, function(cn) !is.na(df[[cn]]))
+    obs_mat <- lapply(cols, function(cn) {
+      v <- df[[cn]]
+      if (is_surv(v)) !surv_is_na(v) else !is.na(v)
+    })
     names(obs_mat) <- cols
     cand_other <- if (length(cols) > 40L) unique(c(na_cols, cols[seq_len(20L)])) else cols
     seen <- new.env(parent = emptyenv())
@@ -313,6 +316,25 @@
   n <- nrow(df)
   for (cn in cols) {
     v <- df[[cn]]
+    if (is_surv(v)) {
+      na_s <- surv_is_na(v)
+      na_rate <- mean(na_s)
+      if (na_rate > 0.30) {
+        add_flag("MARGINAL", "High missingness rate",
+                 sprintf("Column '%s' has %.1f%% NA values (>30%%).", cn, 100 * na_rate))
+      }
+      if (any(!na_s)) {
+        m <- unclass(v)[!na_s, , drop = FALSE]
+        st_v <- m[, ncol(m)]
+        n_ev <- sum(!is.na(st_v) & st_v > 0)
+        if (n_ev < 10L) {
+          add_flag("MARGINAL", "Low survival event count (<10 events)",
+                   sprintf("Surv column '%s' has only %d observed event(s) (recommended >=10).",
+                           cn, as.integer(n_ev)))
+        }
+      }
+      next
+    }
     na_rate <- mean(is.na(v))
     if (na_rate > 0.30) {
       add_flag("MARGINAL", "High missingness rate",

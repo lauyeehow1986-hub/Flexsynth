@@ -190,9 +190,13 @@ smooth_draw <- function(val, yref) {
 
 # sample: marginal empirical bootstrap (no predictors needed).
 method_sample <- list(
-  fit  = function(y, x, control) list(pool = y),
+  fit  = function(y, x, control) {
+    w <- control$.row_weights
+    if (!is.null(w) && length(w) != length(y)) w <- NULL
+    list(pool = y, w = w)
+  },
   draw = function(model, x, n, control)
-    sample_draw(model$pool, n, proper = isTRUE(control$proper)),
+    sample_draw(model$pool, n, proper = isTRUE(control$proper), w = model$w),
   numeric = TRUE, categorical = TRUE, needs_predictors = FALSE
 )
 
@@ -219,6 +223,8 @@ ranger_threads <- function(control) {
 # backend = "rpart" is requested.
 forest_fit <- function(y, x, control) {
   fp    <- control$forest
+  w     <- control$.row_weights
+  if (!is.null(w) && length(w) != length(y)) w <- NULL
   use_ranger <- requireNamespace("ranger", quietly = TRUE) &&
     !identical(fp$backend, "rpart") &&
     ncol(x) >= 1L &&
@@ -227,9 +233,11 @@ forest_fit <- function(y, x, control) {
   if (use_ranger) {
     x_tr <- prep_predictors(x)
     yy   <- y
+    ww   <- w
     if (isTRUE(control$proper)) {
-      bi   <- sample.int(length(y), length(y), replace = TRUE)
+      bi   <- sample.int(length(y), length(y), replace = TRUE, prob = w)
       yy   <- y[bi]; x_tr <- x_tr[bi, , drop = FALSE]
+      ww   <- if (!is.null(w)) w[bi] else NULL
     }
     resp <- if (is.character(yy) || is.logical(yy)) {
       factor(yy)
@@ -249,6 +257,7 @@ forest_fit <- function(y, x, control) {
         num.trees     = ntree,
         mtry          = mtry,
         min.node.size = 5L,
+        case.weights  = ww,
         num.threads   = thr,
         write.forest  = TRUE,
         verbose       = FALSE
@@ -256,7 +265,7 @@ forest_fit <- function(y, x, control) {
       tr_nodes <- stats::predict(fit, data = x_tr, type = "terminalNodes",
                                  num.threads = thr)$predictions
       if (!is.matrix(tr_nodes)) tr_nodes <- matrix(tr_nodes, nrow = length(yy))
-      return(list(backend = "ranger", fit = fit, y = yy, tr_nodes = tr_nodes,
+      return(list(backend = "ranger", fit = fit, y = yy, w = ww, tr_nodes = tr_nodes,
                   xref = x_tr, threads = thr, template = y[integer(0)]))
     }
   }
@@ -266,11 +275,14 @@ forest_fit <- function(y, x, control) {
   mtry  <- if (!is.null(fp$mtry)) min(as.integer(fp$mtry), length(allp)) else length(allp)
   n     <- length(y)
   trees <- lapply(seq_len(ntree), function(b) {
-    bi   <- sample.int(n, n, replace = TRUE)
+    bi   <- sample.int(n, n, replace = TRUE, prob = w)
     cols <- if (length(allp) && mtry < length(allp)) sample(allp, mtry) else allp
-    cart_fit(y[bi], x[bi, cols, drop = FALSE], control, bootstrap = FALSE)
+    ctrl_b <- control
+    # Weighted bootstrap already enforces sampling weights; avoid double-weighting.
+    ctrl_b$.row_weights <- NULL
+    cart_fit(y[bi], x[bi, cols, drop = FALSE], ctrl_b, bootstrap = FALSE)
   })
-  list(backend = "rpart", trees = trees, template = y[integer(0)])
+  list(backend = "rpart", trees = trees, w = w, template = y[integer(0)])
 }
 forest_draw <- function(model, x, n, control) {
   if (identical(model$backend, "ranger")) {
@@ -287,12 +299,12 @@ forest_draw <- function(model, x, n, control) {
       vals  <- model$template[rep(NA_integer_, sum(cc))]
       for (b in sort(unique(pick))) {
         rows <- which(pick == b)
-        vals[rows] <- draw_from_leaves(model$y, model$tr_nodes[, b], syn_nodes[rows, b])
+        vals[rows] <- draw_from_leaves(model$y, model$tr_nodes[, b], syn_nodes[rows, b], w = model$w)
       }
       out[cc] <- vals
     }
     if (any(!cc)) {
-      out[!cc] <- sample_draw(model$y, sum(!cc), proper = FALSE)
+      out[!cc] <- sample_draw(model$y, sum(!cc), proper = FALSE, w = model$w)
     }
     return(out)
   }
@@ -316,14 +328,18 @@ ctree_fit <- function(y, x, control) {
     stop("method = \"ctree\" needs the 'partykit' package. ",
          "install.packages(\"partykit\").", call. = FALSE)
   }
+  w <- control$.row_weights
+  if (!is.null(w) && length(w) != length(y)) w <- NULL
   yy <- y
+  ww <- w
   if (isTRUE(control$proper)) {
-    bi <- sample.int(length(y), length(y), replace = TRUE)
+    bi <- sample.int(length(y), length(y), replace = TRUE, prob = w)
     yy <- y[bi]; x <- x[bi, , drop = FALSE]
+    ww <- if (!is.null(w)) w[bi] else NULL
   }
   if (length(unique(yy[!is.na(yy)])) <= 1L) {
     x <- prep_predictors(x)
-    return(list(fit = NULL, y = yy, tr_leaf = rep(1L, length(yy)), xref = x))
+    return(list(fit = NULL, y = yy, w = ww, tr_leaf = rep(1L, length(yy)), xref = x))
   }
   # partykit::ctree enforces a 30-level ceiling on unordered splits; collapse
   # high-cardinality unordered predictors via max_levels = 16L before fitting.
@@ -340,7 +356,7 @@ ctree_fit <- function(y, x, control) {
   }, logical(1L))
   x <- x[, keep_x, drop = FALSE]
   if (!ncol(x)) {
-    return(list(fit = NULL, y = yy, tr_leaf = rep(1L, length(yy)), xref = x))
+    return(list(fit = NULL, y = yy, w = ww, tr_leaf = rep(1L, length(yy)), xref = x))
   }
   # partykit::ctree needs a factor/numeric response; a bare character (or
   # logical) column trips ".y2infl: unknown response class". Coerce for the fit
@@ -359,7 +375,7 @@ ctree_fit <- function(y, x, control) {
     ch <- as.character(resp)
     tab <- sort(table(ch), decreasing = TRUE)
     if (length(tab) == 0L || max(tab) <= 1L) {
-      return(list(fit = NULL, y = yy, tr_leaf = rep(1L, length(yy)), xref = x))
+      return(list(fit = NULL, y = yy, w = ww, tr_leaf = rep(1L, length(yy)), xref = x))
     }
     top_levs <- names(tab)[seq_len(min(length(tab), 19L))]
     mapped <- ifelse(is.na(ch) | ch %in% top_levs, ch, ".flexsynth_other")
@@ -371,17 +387,21 @@ ctree_fit <- function(y, x, control) {
     levels(resp) <- paste0("L", seq_len(nlevels(resp)))
   }
   df  <- data.frame(.y = resp, x, check.names = FALSE)
-  fit <- partykit::ctree(stats::as.formula(".y ~ ."), data = df)
+  fit <- if (!is.null(ww)) {
+    partykit::ctree(stats::as.formula(".y ~ ."), data = df, weights = ww)
+  } else {
+    partykit::ctree(stats::as.formula(".y ~ ."), data = df)
+  }
   node <- predict(fit, type = "node")
-  list(fit = fit, y = yy, tr_leaf = as.integer(node), xref = x)
+  list(fit = fit, y = yy, w = ww, tr_leaf = as.integer(node), xref = x)
 }
 ctree_draw <- function(model, x, n, control) {
   if (is.null(model$fit)) {
-    return(sample_draw(model$y, n, proper = FALSE))
+    return(sample_draw(model$y, n, proper = FALSE, w = model$w))
   }
   x    <- prep_predictors(x, levels_from = model$xref)
   node <- as.integer(predict(model$fit, newdata = x, type = "node"))
-  draw_from_leaves(model$y, model$tr_leaf, node)
+  draw_from_leaves(model$y, model$tr_leaf, node, w = model$w)
 }
 method_ctree <- list(fit = ctree_fit, draw = ctree_draw,
                      numeric = TRUE, categorical = TRUE, needs_predictors = TRUE)
@@ -477,12 +497,27 @@ norm_fit <- function(y, x, control) {
   Xc   <- if (ncol(x)) stats::model.matrix(mt, df[cc, , drop = FALSE])
           else         matrix(1, nrow = sum(cc), ncol = 1L)
   yc   <- y[cc]
-  qrX  <- qr(Xc)
-  beta <- qr.coef(qrX, yc)
-  beta[!is.finite(beta)] <- 0
-  resid  <- as.vector(yc - Xc %*% beta)
-  dfres  <- max(nrow(Xc) - qrX$rank, 1L)
-  s2     <- sum(resid^2) / dfres
+  w_all <- control$.row_weights
+  if (!is.null(w_all) && length(w_all) != length(y)) w_all <- NULL
+  if (!is.null(w_all)) {
+    wc <- as.numeric(w_all[cc])
+    sw <- sqrt(wc)
+    Xw <- Xc * sw
+    yw <- yc * sw
+    qrX <- qr(Xw)
+    beta <- qr.coef(qrX, yw)
+    beta[!is.finite(beta)] <- 0
+    resid <- as.vector(yc - Xc %*% beta)
+    dfres <- max(nrow(Xc) - qrX$rank, 1L)
+    s2 <- sum(wc * resid^2) / max(sum(wc) * dfres / nrow(Xc), 1e-12)
+  } else {
+    qrX  <- qr(Xc)
+    beta <- qr.coef(qrX, yc)
+    beta[!is.finite(beta)] <- 0
+    resid  <- as.vector(yc - Xc %*% beta)
+    dfres  <- max(nrow(Xc) - qrX$rank, 1L)
+    s2     <- sum(resid^2) / dfres
+  }
   if (!is.finite(s2) || s2 < 0) s2 <- 0
   yfin <- y[is.finite(y)]
   list(mt = mt, beta = beta, s2 = s2, df = dfres,
@@ -603,12 +638,16 @@ method_pmm <- list(fit = pmm_fit, draw = pmm_draw,
 # --- logreg / polyreg / poisson: Base-R GLM synthesisers --------------------
 glm_prep_design <- function(y, x, control) {
   x <- prep_predictors(x, max_levels = 32L)
+  w <- control$.row_weights
+  if (!is.null(w) && length(w) != length(y)) w <- NULL
   yy <- y
+  ww <- w
   if (isTRUE(control$proper)) {
-    bi <- sample.int(length(y), length(y), replace = TRUE)
+    bi <- sample.int(length(y), length(y), replace = TRUE, prob = w)
     yy <- y[bi]; x <- x[bi, , drop = FALSE]
+    ww <- if (!is.null(w)) w[bi] else NULL
   }
-  list(y = yy, x = x)
+  list(y = yy, x = x, w = ww)
 }
 
 logreg_fit <- function(y, x, control) {
@@ -619,16 +658,25 @@ logreg_fit <- function(y, x, control) {
   }
   all_lv <- if (is.factor(y)) levels(y) else obs_lv
   d <- glm_prep_design(y, x, control)
-  yy <- d$y; xp <- d$x
+  yy <- d$y; xp <- d$x; ww <- d$w
   yb <- ifelse(is.na(yy), NA_integer_, as.integer(as.character(yy) == obs_lv[2L]))
   cc <- stats::complete.cases(data.frame(.y = yb, xp, check.names = FALSE))
   xp_fit <- prune_linear_predictors(xp, cc, drop_unused_levels = TRUE)
-  p_marg <- if (any(cc)) mean(yb[cc]) else mean(yb, na.rm = TRUE)
+  p_marg <- if (any(cc)) {
+    if (!is.null(ww)) sum(ww[cc] * yb[cc]) / sum(ww[cc]) else mean(yb[cc])
+  } else mean(yb, na.rm = TRUE)
   if (!is.finite(p_marg)) p_marg <- 0.5
   fit <- if (any(cc) && ncol(xp_fit) && length(unique(yb[cc])) == 2L) {
-    suppressWarnings(stats::glm(.y ~ .,
-                                data = data.frame(.y = yb, xp_fit, check.names = FALSE)[cc, , drop = FALSE],
-                                family = stats::binomial()))
+    gdf <- data.frame(.y = yb, xp_fit, check.names = FALSE)[cc, , drop = FALSE]
+    if (!is.null(ww)) {
+      w_sub <- ww[cc]
+      suppressWarnings(do.call(stats::glm, list(
+        formula = .y ~ ., data = gdf, weights = w_sub,
+        family = stats::quasibinomial()
+      )))
+    } else {
+      suppressWarnings(stats::glm(.y ~ ., data = gdf, family = stats::binomial()))
+    }
   } else NULL
   list(fit = fit, levels = all_lv, obs_levels = obs_lv,
        template = y[integer(0)], xref = xp_fit, p_marg = p_marg)
@@ -660,21 +708,36 @@ method_logreg <- list(fit = logreg_fit, draw = logreg_draw,
 
 polyreg_fit <- function(y, x, control) {
   d <- glm_prep_design(y, x, control)
-  yy <- d$y; xp <- d$x
+  yy <- d$y; xp <- d$x; ww <- d$w
   lv <- if (is.factor(yy)) levels(yy) else sort(unique(as.character(yy[!is.na(yy)])))
   yc <- as.character(yy)
-  tab <- tabulate(match(yc[!is.na(yc)], lv), length(lv))
+  obs <- !is.na(yc)
+  tab <- if (!is.null(ww) && any(obs)) {
+    as.numeric(tapply(ww[obs], factor(yc[obs], levels = lv), sum))
+  } else {
+    tabulate(match(yc[obs], lv), length(lv))
+  }
+  tab[is.na(tab)] <- 0
   pmarg <- if (sum(tab) > 0) tab / sum(tab) else rep(1 / length(lv), length(lv))
   cc <- !is.na(yc) & stats::complete.cases(xp)
   xp_fit <- prune_linear_predictors(xp, cc, drop_unused_levels = TRUE)
   fits <- lapply(seq_along(lv), function(k) {
     yb <- as.integer(!is.na(yc) & yc == lv[k])
     if (!any(cc) || !ncol(xp_fit) || sum(yb[cc]) == 0L || sum(yb[cc]) == sum(cc)) {
-      return(if (any(cc)) mean(yb[cc]) else pmarg[k])
+      return(if (any(cc)) {
+        if (!is.null(ww)) sum(ww[cc] * yb[cc]) / sum(ww[cc]) else mean(yb[cc])
+      } else pmarg[k])
     }
-    suppressWarnings(stats::glm(.y ~ .,
-                                data = data.frame(.y = yb, xp_fit, check.names = FALSE)[cc, , drop = FALSE],
-                                family = stats::binomial()))
+    gdf <- data.frame(.y = yb, xp_fit, check.names = FALSE)[cc, , drop = FALSE]
+    if (!is.null(ww)) {
+      w_sub <- ww[cc]
+      suppressWarnings(do.call(stats::glm, list(
+        formula = .y ~ ., data = gdf, weights = w_sub,
+        family = stats::quasibinomial()
+      )))
+    } else {
+      suppressWarnings(stats::glm(.y ~ ., data = gdf, family = stats::binomial()))
+    }
   })
   list(fits = fits, levels = lv, template = y[integer(0)], xref = xp_fit, pmarg = pmarg)
 }
@@ -718,17 +781,26 @@ poisson_fit <- function(y, x, control) {
          call. = FALSE)
   }
   d <- glm_prep_design(y, x, control)
-  yy <- round(d$y); xp <- d$x
+  yy <- round(d$y); xp <- d$x; ww <- d$w
   cc <- stats::complete.cases(data.frame(.y = yy, xp, check.names = FALSE))
   xp_fit <- prune_linear_predictors(xp, cc, drop_unused_levels = TRUE)
-  mean_y <- if (any(cc)) mean(yy[cc], na.rm = TRUE) else mean(yy, na.rm = TRUE)
+  mean_y <- if (any(cc)) {
+    if (!is.null(ww)) sum(ww[cc] * yy[cc]) / sum(ww[cc]) else mean(yy[cc], na.rm = TRUE)
+  } else mean(yy, na.rm = TRUE)
   if (!is.finite(mean_y)) mean_y <- 0
   mx <- suppressWarnings(if (any(cc)) max(yy[cc], na.rm = TRUE) else max(yy, na.rm = TRUE))
   if (!is.finite(mx)) mx <- mean_y
   fit <- if (any(cc) && ncol(xp_fit)) {
-    suppressWarnings(stats::glm(.y ~ .,
-                                data = data.frame(.y = yy, xp_fit, check.names = FALSE)[cc, , drop = FALSE],
-                                family = stats::poisson()))
+    gdf <- data.frame(.y = yy, xp_fit, check.names = FALSE)[cc, , drop = FALSE]
+    if (!is.null(ww)) {
+      w_sub <- ww[cc]
+      suppressWarnings(do.call(stats::glm, list(
+        formula = .y ~ ., data = gdf, weights = w_sub,
+        family = stats::quasipoisson()
+      )))
+    } else {
+      suppressWarnings(stats::glm(.y ~ ., data = gdf, family = stats::poisson()))
+    }
   } else NULL
   list(fit = fit, xref = xp_fit, mean_y = mean_y, cap = max(mx * 5 + 10, 20))
 }

@@ -50,6 +50,7 @@ reference:
       - pool_synth
       - synth_glm
       - compare_estimates
+      - rake_weights
 
   - title: Evaluation
     desc: >
@@ -78,6 +79,7 @@ articles:
       - getting-started
       - feasibility-and-sample-size
       - valid-inference
+      - survival-and-survey-weights
       - nested-longitudinal
       - linked-cardiac
       - star-and-fan-schemas

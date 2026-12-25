@@ -333,6 +333,14 @@ synth_dp_longitudinal <- function(data, st, structure, dp, tuning, m, seed) {
       paste(st$vars, collapse = " / "), cap), call. = FALSE)
   }
 
+  orig_names <- names(data)
+  sprep <- surv_prepare_table(data, vars)
+  if (isTRUE(sprep$active)) {
+    data <- sprep$data
+    vars <- sprep$synth_cols
+    dp   <- dp_expand_surv_bounds(dp, sprep)
+  }
+
   # Enforce domain contract on raw columns before row subsetting can strip custom S3 classes.
   dp_classify_columns(data, vars, dp, allow_char_setunion = TRUE)
   if (isTRUE(dp$blank_as_na)) {
@@ -502,24 +510,26 @@ synth_dp_longitudinal <- function(data, st, structure, dp, tuning, m, seed) {
     }
     out[[id]] <- person
     for (nk in st$nested) out[[nk]] <- dp_index_as_position(data[[nk]], ppos)
-    out[names(data)]
+    out <- surv_restore_table(out, sprep)
+    out[orig_names]
   }
 
   syns <- lapply(seq_len(m), function(i) make_one())
   syn <- if (m == 1L) syns[[1L]] else syns
 
   n_hist <- 1L + as.integer(n_init_marg) + nT
+  reported_vars <- surv_reported_names(vars, sprep)
   longitudinal <- list(n_init_marg = as.integer(n_init_marg),
                        n_transitions = nT, length_bins = as.integer(cap),
                        baseline = held_vars, order = ord, cross = cross,
                        cross_parents = if (use_tensor && cross > 0L) cross_parents
                                        else NULL)
-  acct <- new_dp_accounting(dp, calib, cap, n_hist, vars, bounded$dropped,
+  acct <- new_dp_accounting(dp, calib, cap, n_hist, reported_vars, bounded$dropped,
                             domain_info, longitudinal = longitudinal)
   new_synth_result(
     syn = syn, m = as.integer(m), n = nrow(data),
-    method = stats::setNames(rep(paste0("dp-", dp$mechanism), length(vars)), vars),
-    structure = structure, visit_sequence = vars, fixed = st$nested,
+    method = stats::setNames(rep(paste0("dp-", dp$mechanism), length(reported_vars)), reported_vars),
+    structure = structure, visit_sequence = reported_vars, fixed = st$nested,
     subject = character(0), privacy = acct, seed = seed, call = NULL
   )
 }

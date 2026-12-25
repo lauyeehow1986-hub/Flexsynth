@@ -615,13 +615,20 @@ dp_control <- function(epsilon,
       stop("`bounds` must be a named list of numeric or temporal c(lower, upper) pairs.",
            call. = FALSE)
     }
-    ok <- vapply(bounds, function(b) {
+    is_valid_pair <- function(b) {
       if (!is_ordered_continuous(b) || length(b) != 2L) return(FALSE)
       bv <- if (is_temporal(b)) temporal_to_numeric(b) else as.numeric(b)
       all(is.finite(bv)) && bv[1L] < bv[2L]
+    }
+    ok <- vapply(bounds, function(b) {
+      if (is_valid_pair(b)) return(TRUE)
+      if (is.list(b) && length(b) >= 1L && !is.null(names(b)) && all(nzchar(names(b)))) {
+        return(all(vapply(b, is_valid_pair, logical(1))))
+      }
+      FALSE
     }, logical(1))
     if (!all(ok)) {
-      stop("each entry of `bounds` must be numeric or temporal c(lower, upper) with lower < upper.",
+      stop("each entry of `bounds` must be numeric or temporal c(lower, upper) with lower < upper (or a named list of such pairs for Surv columns).",
            call. = FALSE)
     }
   }
