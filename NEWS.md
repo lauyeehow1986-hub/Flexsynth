@@ -1,3 +1,12 @@
+# flexsynth 0.5.2
+
+## Bug fixes
+
+Hardening patches from the Round 2 1,000-dataset open-source validation sweep (`998/1,000` passed on `v0.5.1`; both findings fixed):
+
+* **`plot.flexsynth_diagnostics()` (`R/diagnose.R`):** Returns invisibly when `vars` selects zero columns, filters numeric columns with `is.finite()`, and renders a clean `"Insufficient non-NA values"` panel instead of crashing `stats::density()` when real or synthetic columns have `< 2` finite values (or empty categorical vectors).
+* **`logreg_fit()` / `logreg_draw()` (`R/methods.R`):** Checks observed non-NA levels (`droplevels()`) instead of declared levels so subsetted binary factors with unused levels work seamlessly (preserving all declared levels and `is.ordered()` in draws), and gracefully falls back to `p_marg` when `proper = TRUE` bootstrap resampling yields a single class.
+
 # flexsynth 0.5.1
 
 ## Bug fixes

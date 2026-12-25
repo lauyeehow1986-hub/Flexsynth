@@ -550,25 +550,26 @@ glm_prep_design <- function(y, x, control) {
 }
 
 logreg_fit <- function(y, x, control) {
-  d <- glm_prep_design(y, x, control)
-  yy <- d$y; xp <- d$x
-  lv <- if (is.factor(yy)) levels(yy) else sort(unique(as.character(yy[!is.na(yy)])))
-  if (length(lv) != 2L) {
+  obs_lv <- if (is.factor(y)) levels(droplevels(y)) else sort(unique(as.character(y[!is.na(y)])))
+  if (length(obs_lv) != 2L) {
     stop("method = \"logreg\" needs a binary (2-level) categorical or logical target.",
          call. = FALSE)
   }
-  yb <- as.integer(as.character(yy) == lv[2L])
+  all_lv <- if (is.factor(y)) levels(y) else obs_lv
+  d <- glm_prep_design(y, x, control)
+  yy <- d$y; xp <- d$x
+  yb <- ifelse(is.na(yy), NA_integer_, as.integer(as.character(yy) == obs_lv[2L]))
   cc <- stats::complete.cases(data.frame(.y = yb, xp, check.names = FALSE))
   xp_fit <- prune_linear_predictors(xp, cc, drop_unused_levels = TRUE)
   p_marg <- if (any(cc)) mean(yb[cc]) else mean(yb, na.rm = TRUE)
   if (!is.finite(p_marg)) p_marg <- 0.5
-  fit <- if (any(cc) && ncol(xp_fit)) {
+  fit <- if (any(cc) && ncol(xp_fit) && length(unique(yb[cc])) == 2L) {
     suppressWarnings(stats::glm(.y ~ .,
                                 data = data.frame(.y = yb, xp_fit, check.names = FALSE)[cc, , drop = FALSE],
                                 family = stats::binomial()))
   } else NULL
-  list(fit = fit, levels = lv, template = y[integer(0)], xref = xp_fit,
-       p_marg = p_marg)
+  list(fit = fit, levels = all_lv, obs_levels = obs_lv,
+       template = y[integer(0)], xref = xp_fit, p_marg = p_marg)
 }
 logreg_draw <- function(model, x, n, control) {
   p <- rep(model$p_marg, nrow(x))
@@ -585,7 +586,8 @@ logreg_draw <- function(model, x, n, control) {
     }
   }
   draw <- stats::rbinom(nrow(x), 1L, p)
-  vals <- model$levels[draw + 1L]
+  obs_lv <- model$obs_levels %||% model$levels
+  vals <- obs_lv[draw + 1L]
   if (is.logical(model$template)) return(vals == "TRUE")
   if (is.factor(model$template))  return(factor(vals, levels = model$levels,
                                                 ordered = is.ordered(model$template)))

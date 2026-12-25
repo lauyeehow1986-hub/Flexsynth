@@ -432,11 +432,18 @@ print.flexsynth_diagnostics_list <- function(x, ...) {
 plot.flexsynth_diagnostics <- function(x, vars = NULL, max_panels = 12L, ...) {
   vv <- vars %||% x$vars
   vv <- intersect(vv, x$vars)
+  if (!length(vv)) return(invisible(x))
   if (length(vv) > max_panels) vv <- vv[seq_len(max_panels)]
 
   op <- graphics::par(mfrow = grDevices::n2mfrow(length(vv)),
                       mar = c(3.2, 3.2, 2, 0.8), mgp = c(2, 0.7, 0))
   on.exit(graphics::par(op), add = TRUE)
+
+  plot_empty <- function(title) {
+    graphics::plot.new()
+    graphics::title(main = title)
+    graphics::text(0.5, 0.5, "Insufficient non-NA values", cex = 0.8)
+  }
 
   cr <- grDevices::adjustcolor("#1f77b4", alpha.f = 0.5)   # real
   cs <- grDevices::adjustcolor("#d62728", alpha.f = 0.5)   # synthetic
@@ -445,6 +452,10 @@ plot.flexsynth_diagnostics <- function(x, vars = NULL, max_panels = 12L, ...) {
     if (is_temporal(xr)) {
       nr <- temporal_to_numeric(xr); ns <- temporal_to_numeric(xs)
       nr <- nr[is.finite(nr)]; ns <- ns[is.finite(ns)]
+      if (length(nr) < 2L || length(ns) < 2L) {
+        plot_empty(v)
+        next
+      }
       dr <- stats::density(nr); ds <- stats::density(ns)
       graphics::plot(range(dr$x, ds$x), range(0, dr$y, ds$y), type = "n",
                      xlab = v, ylab = "density", main = v, xaxt = "n")
@@ -455,13 +466,23 @@ plot.flexsynth_diagnostics <- function(x, vars = NULL, max_panels = 12L, ...) {
       graphics::polygon(dr$x, dr$y, col = cr, border = NA)
       graphics::polygon(ds$x, ds$y, col = cs, border = NA)
     } else if (is.numeric(xr)) {
-      dr <- stats::density(xr[!is.na(xr)]); ds <- stats::density(xs[!is.na(xs)])
+      xr_f <- as.numeric(xr); xs_f <- as.numeric(xs)
+      xr_f <- xr_f[is.finite(xr_f)]; xs_f <- xs_f[is.finite(xs_f)]
+      if (length(xr_f) < 2L || length(xs_f) < 2L) {
+        plot_empty(v)
+        next
+      }
+      dr <- stats::density(xr_f); ds <- stats::density(xs_f)
       graphics::plot(range(dr$x, ds$x), range(0, dr$y, ds$y), type = "n",
                      xlab = v, ylab = "density", main = v)
       graphics::polygon(dr$x, dr$y, col = cr, border = NA)
       graphics::polygon(ds$x, ds$y, col = cs, border = NA)
     } else {
       lev <- union(unique(as.character(xr)), unique(as.character(xs)))
+      if (length(xr) == 0L || length(xs) == 0L || !length(lev)) {
+        plot_empty(v)
+        next
+      }
       pr <- tabulate(match(as.character(xr), lev), length(lev)) / length(xr)
       ps <- tabulate(match(as.character(xs), lev), length(lev)) / length(xs)
       graphics::barplot(rbind(pr, ps), beside = TRUE, names.arg = lev,
