@@ -76,6 +76,7 @@ articles:
     navbar: ~
     contents:
       - getting-started
+      - feasibility-and-sample-size
       - valid-inference
       - nested-longitudinal
       - linked-cardiac

@@ -1,3 +1,10 @@
+# flexsynth 0.5.9
+
+## Documentation
+
+* Added the CRAN-grade `litedown` vignette `vignettes/feasibility-and-sample-size.Rmd` covering `check_feasibility()` across Track A flat and longitudinal cohorts, Track B DP zero-data public metadata mode (`data = NULL`) with ranked SNR mitigations, multi-table `rel_schema()` active-parent and fail-closed DP checks, base-R traffic-light plots, and anti-upsampling safeguards.
+* Updated `README.md` and `_pkgdown.yml` to highlight `v0.4.0` relational optimization/4-layer diagnostics, `v0.5.0` feasibility scanning, `v0.5.1`–`v0.5.8` hardening (validated across 12,000 unique open-source datasets), and link both `vignette("feasibility-and-sample-size")` and `vignette("order-and-stepwise-diagnostics")`.
+
 # flexsynth 0.5.8
 
 ## Bug fixes

@@ -11,11 +11,17 @@
 
 `flexsynth` generates utility-oriented synthetic data for supported flat,
 nested, longitudinal, and multi-table relational databases, working **natively
-in long format** — no pivoting nested or longitudinal data to wide. Version
-`0.3.0` adds general relational DAG schemas (**Star `N:1`**, **Fan `1:N` +
-`1:M`**, **Snowflake chains**, **Associative `M:N` bridges**, **3NF surrogate
-primary keys**, and **Coherent Diamond DAGs**) alongside **native zero-conversion
-temporal synthesis** for `Date`, `POSIXct`, `POSIXlt`, `difftime`, and `hms`.
+in long format** — no pivoting nested or longitudinal data to wide. It supports
+general relational DAG schemas (**Star `N:1`**, **Fan `1:N` + `1:M`**,
+**Snowflake chains**, **Associative `M:N` bridges**, **3NF surrogate primary
+keys**, and **Coherent Diamond DAGs**), **native zero-conversion temporal
+synthesis** (`Date`, `POSIXct`, `POSIXlt`, `difftime`, and `hms`), automatic
+relational schema optimization & 4-layer diagnostics (`rel_optimize_schema()`,
+`synth_linked_auto()`, `diagnose_relational()`, `diagnose_stepwise()`,
+`compare_orders()`), and pre-synthesis **feasibility & sample-size scanning**
+(`check_feasibility()`). Release `0.5.8` was validated across **12,000 unique
+open-source datasets** (3 consecutive clean 1,000-dataset rounds with zero
+errors and zero warnings).
 
 It ships **two engines behind one interface**:
 
@@ -68,10 +74,14 @@ It ships **two engines behind one interface**:
   `synth_glm()` implement the published fully-synthetic variance rules (synthpop
   / Reiter) across `m` synthetic datasets. `compare_estimates()` scores
   real-vs-synthetic analyses by confidence-interval overlap.
-- **Diagnostics.** `diagnose()` (marginal fit, correlation-matrix difference,
-  categorical association via Cramer's V, propensity pMSE) and
-  `disclosure_risk()` (replicated uniques, distance-to-closest-record,
-  membership-inference AUC, and TCAP attribute-disclosure via `target =`).
+- **Diagnostics & feasibility.** `check_feasibility()` (traffic-light
+  pre-flight sample-size, active-parent, multi-visit, and zero-data Track B DP
+  SNR advisor with anti-upsampling safeguards), `diagnose()` (marginal fit,
+  correlation-matrix difference, categorical association via Cramer's V,
+  propensity pMSE), `diagnose_relational()` (4-layer multi-table scorecard),
+  `diagnose_stepwise()`, `compare_orders()`, and `disclosure_risk()`
+  (replicated uniques, distance-to-closest-record, membership-inference AUC,
+  and TCAP attribute-disclosure via `target =`).
 - **Performance.** Optional `data.table` fast-path and parallel replicates
   (`synth_control(parallel = TRUE)`) with reproducible L'Ecuyer streams.
 
@@ -127,6 +137,17 @@ check_linkage(syn, keys = list(patients = "id",
                                admissions = c("id", "admission_id")))
 ```
 
+### Pre-synthesis feasibility & sample-size check
+
+```r
+# Track A: checks unique units, n/p ratio, longitudinal visits, and FK active parents
+check_feasibility(df, structure = ~ id / visit)
+
+# Track B DP zero-data metadata mode: evaluates cell SNR without touching real records
+dp <- dp_control(epsilon = 1, delta = 1e-5, mechanism = "gaussian", bins = 8, domain = "dp")
+check_feasibility(data = NULL, n_units = 250, n_vars = 6, privacy = dp)
+```
+
 ### Diagnostics and disclosure risk
 
 ```r
@@ -179,10 +200,12 @@ supported combinations, accounting model, and limitations.
 
 - **Package website:** <https://lauyeehow1986-hub.github.io/Flexsynth/>
 - `vignette("getting-started")` — getting started
+- `vignette("feasibility-and-sample-size")` — pre-synthesis feasibility, sample-size advice, and Track B DP SNR
 - `vignette("valid-inference")` — pooled inference and attribute-disclosure (TCAP)
 - `vignette("nested-longitudinal")` — repeated-measures data
 - `vignette("linked-cardiac")` — multi-table linked synthesis
 - `vignette("star-and-fan-schemas")` — Star, Fan, Snowflake, Bridge & Diamond DAGs + native temporal synthesis
+- `vignette("order-and-stepwise-diagnostics")` — relational schema optimization, stepwise diagnostics, and synthesis-order auditing
 - `vignette("differential-privacy")` — Track B
 - [`docs/roadmap.md`](https://github.com/lauyeehow1986-hub/Flexsynth/blob/main/docs/roadmap.md) — phased delivery and what's next
 
