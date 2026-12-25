@@ -56,6 +56,8 @@ reference:
       Utility diagnostics, empirical disclosure-risk measures, and referential
       integrity checks for linked output.
     contents:
+      - check_feasibility
+      - plot.flexsynth_feasibility
       - diagnose
       - diagnose_relational
       - plot.flexsynth_relational_diagnosis

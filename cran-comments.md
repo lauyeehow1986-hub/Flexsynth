@@ -1,34 +1,26 @@
 ## Submission
 
-Update submission of `flexsynth` (version 0.4.0).
+Update submission of `flexsynth` (version 0.5.0).
 
-Version 0.4.0 adds:
-* `diagnose_relational()` (with `print()`, `summary()`, `as.data.frame()`, and
-  4-panel base-R `plot()`): null-calibrated per-table scorecards, per-FK
-  `CardinalityShapeSimilarity`, multi-hop `C2ST-Agg` discrimination, and
-  oracle-parent vs. synthetic-parent error propagation decomposition.
-* `sibling_control()`, `score_driver_fks()`, `order_fks_cmi()`, and
-  `order_siblings_cmi()`: 5-criterion cardinality driver scoring (disqualifying
-  `coherent_via` Diamond edges), greedy Miller-Madow CMI FK ordering, and
-  sequential Fan sibling-spoke chains.
-* Upgraded `rel_schema()`, `synth_linked()`, and `synth_linked_result`: adds
-  `auto_driver = TRUE`, `fk_order = "cmi"`, and `sibling_bridge = "sequential"`
-  with fail-closed Track B DP guard and zero `..sib_*` helper leakage.
-* `rel_optimize_schema()`, `synth_linked_auto()`, `diagnose_stepwise()`, and
-  `compare_orders()` (with `print()` and `plot()` methods).
-* New `litedown` vignette (`order-and-stepwise-diagnostics`) and 8 CRAN-safe
-  `testthat` suites (< 5 s in CRAN mode).
+Version 0.5.0 adds `check_feasibility()` (with `print()`, `summary()`,
+`as.data.frame()`, and base-R `plot()` methods) — a pre-synthesis feasibility
+and sample-size advisor covering Track A flat, longitudinal, and relational
+schemas (active-parent zero-inflation, multi-visit counts, rare/high-cardinality
+categories, and missingness), Track B closed-form DP cell SNR & zero-data public
+metadata mode (`data = NULL`), anti-upsampling safeguards, and ranked in-place
+mitigations. Also fixes standalone `source()` oracle resolution in
+`R/diagnose_relational.R`.
 
 See `NEWS.md` for full details.
 
 ## R CMD check results
 
 Checked locally on Windows 11 x64 with R 4.5.2 via
-`R CMD check --as-cran --no-manual flexsynth_0.4.0.tar.gz` (573,614 bytes):
+`R CMD check --as-cran --no-manual flexsynth_0.5.0.tar.gz` (586,600 bytes;
+`_R_CHECK_CRAN_INCOMING_=FALSE` after CRAN mirror timeout on `PACKAGES.in`):
 * 0 errors | 0 warnings | 1 note
 * Note: Windows check-directory artifact `''NULL''` (no package-code notes).
-* `testthat` full suite: 1,325 passed | 0 failed | 0 warnings | 2 skipped.
-* CRAN-mode 8 new suites (`NOT_CRAN=""`): 64 passed | 0 failed | 0 warnings | 4.08 s.
+* `testthat` full suite (60 files): 1,375 passed | 0 failed | 0 warnings | 2 skipped.
 
 ## Downstream dependencies
 
