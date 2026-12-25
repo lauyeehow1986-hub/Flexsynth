@@ -13,7 +13,7 @@ without pivoting to wide format."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">flexsynth</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.6.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.7.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -27,6 +27,7 @@ without pivoting to wide format."></head><body>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/getting-started.html">Getting started with flexsynth</a></li>
     <li><a class="dropdown-item" href="../articles/feasibility-and-sample-size.html">Pre-Synthesis Feasibility, Sample-Size Advice, and Track B DP Signal-to-Noise</a></li>
     <li><a class="dropdown-item" href="../articles/valid-inference.html">Pooled inference and attribute-disclosure diagnostics</a></li>
+    <li><a class="dropdown-item" href="../articles/survival-and-survey-weights.html">Native Survival (`Surv`) Outcomes and Survey Weight Calibration</a></li>
     <li><a class="dropdown-item" href="../articles/nested-longitudinal.html">Nested and longitudinal data</a></li>
     <li><a class="dropdown-item" href="../articles/linked-cardiac.html">Linked multi-table cardiac data</a></li>
     <li><a class="dropdown-item" href="../articles/star-and-fan-schemas.html">Star, Fan, Snowflake, and Diamond Relational Schemas</a></li>
@@ -52,7 +53,7 @@ without pivoting to wide format."></head><body>
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Synthesise a single (optionally nested / longitudinal) table</h1>
-      <small class="dont-index">Source: <a href="https://github.com/lauyeehow1986-hub/Flexsynth/blob/v0.6.0/R/synth.R" class="external-link"><code>R/synth.R</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/lauyeehow1986-hub/Flexsynth/blob/main/R/synth.R" class="external-link"><code>R/synth.R</code></a></small>
       <div class="d-none name"><code>synth.Rd</code></div>
     </div>
 
@@ -177,12 +178,12 @@ maximum rows per person. See <code><a href="../articles/differential-privacy.htm
 <span class="r-in"><span><span class="va">res</span> <span class="op">&lt;-</span> <span class="fu">synth</span><span class="op">(</span><span class="va">df</span>, structure <span class="op">=</span> <span class="op">~</span> <span class="va">id</span> <span class="op">/</span> <span class="va">visit</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame</a></span><span class="op">(</span><span class="va">res</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   id visit age      sbp</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1  1     1  65 121.9808</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 2  1     2  65 118.2154</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 3  2     1  57 165.0000</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 4  2     2  57 149.2331</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 5  3     1  63 126.6030</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 6  3     2  63 104.7434</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1  1     1  59 115.9859</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2  1     2  59 126.4117</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3  2     1  75 131.1723</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 4  2     2  75 106.3685</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 5  3     1  51 150.0161</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 6  3     2  51 139.2643</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

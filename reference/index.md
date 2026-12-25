@@ -100,6 +100,9 @@ models.
   : Pooled generalised-linear analysis of synthetic data
 - [`compare_estimates()`](https://lauyeehow1986-hub.github.io/Flexsynth/reference/compare_estimates.md)
   : Specific-utility comparison of an analysis on real vs synthetic data
+- [`rake_weights()`](https://lauyeehow1986-hub.github.io/Flexsynth/reference/rake_weights.md)
+  : Calibrate synthetic data weights via iterative proportional fitting
+  (raking)
 
 ## Evaluation
 

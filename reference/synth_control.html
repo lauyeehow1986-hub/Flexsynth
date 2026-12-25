@@ -13,7 +13,7 @@ object consumed by synth() and synth_linked()."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">flexsynth</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.6.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.7.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -27,6 +27,7 @@ object consumed by synth() and synth_linked()."></head><body>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/getting-started.html">Getting started with flexsynth</a></li>
     <li><a class="dropdown-item" href="../articles/feasibility-and-sample-size.html">Pre-Synthesis Feasibility, Sample-Size Advice, and Track B DP Signal-to-Noise</a></li>
     <li><a class="dropdown-item" href="../articles/valid-inference.html">Pooled inference and attribute-disclosure diagnostics</a></li>
+    <li><a class="dropdown-item" href="../articles/survival-and-survey-weights.html">Native Survival (`Surv`) Outcomes and Survey Weight Calibration</a></li>
     <li><a class="dropdown-item" href="../articles/nested-longitudinal.html">Nested and longitudinal data</a></li>
     <li><a class="dropdown-item" href="../articles/linked-cardiac.html">Linked multi-table cardiac data</a></li>
     <li><a class="dropdown-item" href="../articles/star-and-fan-schemas.html">Star, Fan, Snowflake, and Diamond Relational Schemas</a></li>
@@ -52,7 +53,7 @@ object consumed by synth() and synth_linked()."></head><body>
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Tuning controls for synthesis</h1>
-      <small class="dont-index">Source: <a href="https://github.com/lauyeehow1986-hub/Flexsynth/blob/v0.6.0/R/synth-control.R" class="external-link"><code>R/synth-control.R</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/lauyeehow1986-hub/Flexsynth/blob/main/R/synth-control.R" class="external-link"><code>R/synth-control.R</code></a></small>
       <div class="d-none name"><code>synth_control.Rd</code></div>
     </div>
 
@@ -79,7 +80,8 @@ object consumed by <code><a href="synth.html">synth()</a></code> and <code><a hr
 <span>  temporal <span class="op">=</span> <span class="fu"><a href="temporal_control.html">temporal_control</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  parallel <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  missingness <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"preserve"</span>, <span class="st">"impute"</span><span class="op">)</span>,</span>
-<span>  blank_as_na <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span>  blank_as_na <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  weights <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -175,6 +177,14 @@ as ordinary categories (still reported by <code><a href="check_feasibility.html"
 <code><a href="diagnose.html">diagnose()</a></code>). If <code>TRUE</code>, they are converted to typed <code>NA</code> (and blank
 factor levels dropped) before modelling.</p></dd>
 
+
+<dt id="arg-weights">weights<a class="anchor" aria-label="anchor" href="#arg-weights"></a></dt>
+<dd><p>Optional Track A survey/sampling weights: <code>NULL</code> (default), a
+single column name in <code>data</code>, or a finite strictly positive numeric vector
+of length <code>nrow(data)</code>. Used for weighted unit resampling, weighted model
+fitting, and weighted leaf donor sampling. Rejected under Track B DP
+(use <code><a href="rake_weights.html">rake_weights()</a></code> on synthetic output with public margins instead).</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -193,6 +203,7 @@ factor levels dropped) before modelling.</p></dd>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   smoothing        : none </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   missingness      : preserve </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   blank_as_na      : FALSE </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   weights          : none </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   predictor_matrix : default </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   cart params      : 1 </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   forest params    : 0 </span>

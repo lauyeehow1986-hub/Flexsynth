@@ -25,7 +25,8 @@ synth_control(
   temporal = temporal_control(),
   parallel = FALSE,
   missingness = c("preserve", "impute"),
-  blank_as_na = FALSE
+  blank_as_na = FALSE,
+  weights = NULL
 )
 ```
 
@@ -132,6 +133,16 @@ synth_control(
   If `TRUE`, they are converted to typed `NA` (and blank factor levels
   dropped) before modelling.
 
+- weights:
+
+  Optional Track A survey/sampling weights: `NULL` (default), a single
+  column name in `data`, or a finite strictly positive numeric vector of
+  length `nrow(data)`. Used for weighted unit resampling, weighted model
+  fitting, and weighted leaf donor sampling. Rejected under Track B DP
+  (use
+  [`rake_weights()`](https://lauyeehow1986-hub.github.io/Flexsynth/reference/rake_weights.md)
+  on synthetic output with public margins instead).
+
 ## Value
 
 An object of class `synth_control` (a validated list).
@@ -149,6 +160,7 @@ ctrl
 #>   smoothing        : none 
 #>   missingness      : preserve 
 #>   blank_as_na      : FALSE 
+#>   weights          : none 
 #>   predictor_matrix : default 
 #>   cart params      : 1 
 #>   forest params    : 0 

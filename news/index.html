@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">flexsynth</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.6.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.7.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -21,6 +21,7 @@
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/getting-started.html">Getting started with flexsynth</a></li>
     <li><a class="dropdown-item" href="../articles/feasibility-and-sample-size.html">Pre-Synthesis Feasibility, Sample-Size Advice, and Track B DP Signal-to-Noise</a></li>
     <li><a class="dropdown-item" href="../articles/valid-inference.html">Pooled inference and attribute-disclosure diagnostics</a></li>
+    <li><a class="dropdown-item" href="../articles/survival-and-survey-weights.html">Native Survival (`Surv`) Outcomes and Survey Weight Calibration</a></li>
     <li><a class="dropdown-item" href="../articles/nested-longitudinal.html">Nested and longitudinal data</a></li>
     <li><a class="dropdown-item" href="../articles/linked-cardiac.html">Linked multi-table cardiac data</a></li>
     <li><a class="dropdown-item" href="../articles/star-and-fan-schemas.html">Star, Fan, Snowflake, and Diamond Relational Schemas</a></li>
@@ -46,9 +47,28 @@
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Changelog</h1>
-      <small>Source: <a href="https://github.com/lauyeehow1986-hub/Flexsynth/blob/v0.6.0/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
+      <small>Source: <a href="https://github.com/lauyeehow1986-hub/Flexsynth/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.7.0" id="flexsynth-070">flexsynth 0.7.0<a class="anchor" aria-label="anchor" href="#flexsynth-070"></a></h2>
+<div class="section level3">
+<h3 id="new-features-0-7-0">New features<a class="anchor" aria-label="anchor" href="#new-features-0-7-0"></a></h3>
+<ul><li>
+<strong>Native <code><a href="https://rdrr.io/pkg/survival/man/Surv.html" class="external-link">survival::Surv</a></code> codec (P2, zero non-base <code>Imports</code>):</strong> Added internal <code>R/surv-codec.R</code> supporting right-, left-, counting-process (preserving strict <code>stop &gt; start</code>), interval-censored, and competing-risks (<code>mstate</code>/<code>mright</code>/<code>mcounting</code>) <code>Surv</code> columns natively across Track A flat/longitudinal/linked synthesis, <code><a href="../reference/pool_synth.html">pool_synth()</a></code> with <code><a href="https://rdrr.io/pkg/survival/man/coxph.html" class="external-link">survival::coxph()</a></code>, Track B DP (expanding <code>bounds[[surv]]</code> vectors or component lists while failing closed under <code>domain = "public"</code> when missing), <code>missingness = "preserve" | "impute"</code>, <code><a href="../reference/diagnose.html">diagnose()</a></code> (base-R Kaplan–Meier <code>metric = "km"</code> and step KM plots), <code><a href="../reference/disclosure_risk.html">disclosure_risk()</a></code>, and <code><a href="../reference/check_feasibility.html">check_feasibility()</a></code> (<code>&lt; 10</code> observed events warning). Added <code>survival</code> to <code>Suggests</code>.</li>
+<li>
+<strong>Track A survey weights &amp; exported <code><a href="../reference/rake_weights.html">rake_weights()</a></code> IPF raking (P3):</strong> Added <code>synth_control(weights = ...)</code> (column name or finite strictly positive numeric vector) wired through unit resampling, CART/forest/ctree weighted fitting and leaf donor draws, and weighted <code>norm</code>/<code>pmm</code>/<code>logreg</code>/<code>polyreg</code>/<code>poisson</code> models. Track B DP fails closed when <code>tuning$weights</code> is supplied. Exported <code><a href="../reference/rake_weights.html">rake_weights()</a></code> (with <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code>, <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code>, <code><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame()</a></code>, and <code><a href="https://rdrr.io/r/stats/weights.html" class="external-link">weights()</a></code> S3 methods) for Deming–Stephan iterative proportional fitting on 1-way proportions/counts and multi-way contingency targets, with <code>[floor, cap]</code> trimming, Kish <code>n_eff</code>/<code>DEFF</code>, and Kitagawa systematic PPS resampling (<code>resample = TRUE</code>) as budget-free post-processing for Track B. Added <code>weights</code> and <code>syn_weights</code> arguments to <code><a href="../reference/diagnose.html">diagnose()</a></code>.</li>
+<li>
+<strong>New vignette:</strong> Added <code>vignettes/survival-and-survey-weights.Rmd</code> (<code><a href="https://rdrr.io/pkg/litedown/man/html_format.html" class="external-link">litedown::html_format</a></code>) and updated <code>_pkgdown.yml</code> and <code>README.md</code>.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="bug-fixes-0-7-0">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-0-7-0"></a></h3>
+<ul><li>
+<strong><code>forest_fit()</code> (<code>R/methods.R</code>):</strong> Avoided double-weighting observations in the <code>rpart</code> fallback after weighted bootstrap resampling.</li>
+<li>
+<strong><code>norm_fit()</code> (<code>R/methods.R</code>) / <code>fill_columns()</code> (<code>R/engine-cart.R</code>):</strong> Coerced <code><a href="https://rdrr.io/r/base/tapply.html" class="external-link">tapply()</a></code> unit-weight summaries with <code><a href="https://rdrr.io/r/base/numeric.html" class="external-link">as.numeric()</a></code> so 1D arrays never trigger <code>non-conformable arrays</code> in <code>Xc * sw</code>.</li>
+</ul></div>
+</div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.6.0" id="flexsynth-060">flexsynth 0.6.0<a class="anchor" aria-label="anchor" href="#flexsynth-060"></a></h2>
 <div class="section level3">

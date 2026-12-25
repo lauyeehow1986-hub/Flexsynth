@@ -11,7 +11,7 @@ family = gaussian() this is an ordinary linear model."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">flexsynth</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.6.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.7.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -25,6 +25,7 @@ family = gaussian() this is an ordinary linear model."></head><body>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/getting-started.html">Getting started with flexsynth</a></li>
     <li><a class="dropdown-item" href="../articles/feasibility-and-sample-size.html">Pre-Synthesis Feasibility, Sample-Size Advice, and Track B DP Signal-to-Noise</a></li>
     <li><a class="dropdown-item" href="../articles/valid-inference.html">Pooled inference and attribute-disclosure diagnostics</a></li>
+    <li><a class="dropdown-item" href="../articles/survival-and-survey-weights.html">Native Survival (`Surv`) Outcomes and Survey Weight Calibration</a></li>
     <li><a class="dropdown-item" href="../articles/nested-longitudinal.html">Nested and longitudinal data</a></li>
     <li><a class="dropdown-item" href="../articles/linked-cardiac.html">Linked multi-table cardiac data</a></li>
     <li><a class="dropdown-item" href="../articles/star-and-fan-schemas.html">Star, Fan, Snowflake, and Diamond Relational Schemas</a></li>
@@ -50,7 +51,7 @@ family = gaussian() this is an ordinary linear model."></head><body>
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Pooled generalised-linear analysis of synthetic data</h1>
-      <small class="dont-index">Source: <a href="https://github.com/lauyeehow1986-hub/Flexsynth/blob/v0.6.0/R/pool.R" class="external-link"><code>R/pool.R</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/lauyeehow1986-hub/Flexsynth/blob/main/R/pool.R" class="external-link"><code>R/pool.R</code></a></small>
       <div class="d-none name"><code>synth_glm.Rd</code></div>
     </div>
 
@@ -111,8 +112,8 @@ family = gaussian() this is an ordinary linear model."></head><body>
 <span class="r-out co"><span class="r-pr">#&gt;</span> &lt;flexsynth_pool&gt; pooled inference from 5 synthetic dataset(s)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   rule: synthpop   population inference   (n = 400, k = 400)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>         term estimate std.error statistic  p.value conf.low conf.high</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>  (Intercept) -0.54878   0.13455    -4.079 4.53e-05 -0.81249  -0.28508</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>            x  1.27192   0.15793     8.053 8.05e-16  0.96237   1.58146</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  (Intercept) -0.39439   0.13009    -3.032 2.43e-03 -0.64936  -0.13942</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>            x  1.20126   0.15244     7.880 3.27e-15  0.90248   1.50004</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

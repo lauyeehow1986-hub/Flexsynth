@@ -10,7 +10,15 @@ are how synthesis quality is judged.
 ## Usage
 
 ``` r
-diagnose(real, syn, vars = NULL, propensity = "logistic", ...)
+diagnose(
+  real,
+  syn,
+  vars = NULL,
+  propensity = "logistic",
+  weights = NULL,
+  syn_weights = NULL,
+  ...
+)
 ```
 
 ## Arguments
@@ -36,6 +44,17 @@ diagnose(real, syn, vars = NULL, propensity = "logistic", ...)
 
   Propensity model for the pMSE, `"logistic"` (default) or `"cart"`
   (needs the `rpart` package).
+
+- weights:
+
+  Optional positive numeric vector (or column name in `real`) of survey
+  weights for the real dataset.
+
+- syn_weights:
+
+  Optional positive numeric vector (or column name in `syn`) of
+  calibration/survey weights for the synthetic dataset (e.g. from
+  `weights(rake_weights(...))`).
 
 - ...:
 

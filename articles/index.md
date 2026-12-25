@@ -8,6 +8,8 @@
   Signal-to-Noise](https://lauyeehow1986-hub.github.io/Flexsynth/articles/feasibility-and-sample-size.md):
 - [Pooled inference and attribute-disclosure
   diagnostics](https://lauyeehow1986-hub.github.io/Flexsynth/articles/valid-inference.md):
+- [Native Survival (\`Surv\`) Outcomes and Survey Weight
+  Calibration](https://lauyeehow1986-hub.github.io/Flexsynth/articles/survival-and-survey-weights.md):
 - [Nested and longitudinal
   data](https://lauyeehow1986-hub.github.io/Flexsynth/articles/nested-longitudinal.md):
 - [Linked multi-table cardiac

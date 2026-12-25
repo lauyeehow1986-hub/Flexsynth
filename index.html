@@ -21,7 +21,7 @@
 
     <a class="navbar-brand me-2" href="index.html">flexsynth</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.6.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.7.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -37,6 +37,7 @@
 <li><a class="dropdown-item" href="articles/getting-started.html">Getting started with flexsynth</a></li>
     <li><a class="dropdown-item" href="articles/feasibility-and-sample-size.html">Pre-Synthesis Feasibility, Sample-Size Advice, and Track B DP Signal-to-Noise</a></li>
     <li><a class="dropdown-item" href="articles/valid-inference.html">Pooled inference and attribute-disclosure diagnostics</a></li>
+    <li><a class="dropdown-item" href="articles/survival-and-survey-weights.html">Native Survival (`Surv`) Outcomes and Survey Weight Calibration</a></li>
     <li><a class="dropdown-item" href="articles/nested-longitudinal.html">Nested and longitudinal data</a></li>
     <li><a class="dropdown-item" href="articles/linked-cardiac.html">Linked multi-table cardiac data</a></li>
     <li><a class="dropdown-item" href="articles/star-and-fan-schemas.html">Star, Fan, Snowflake, and Diamond Relational Schemas</a></li>
@@ -105,6 +106,10 @@
 <strong>Diagnostics &amp; feasibility.</strong> <code><a href="reference/check_feasibility.html">check_feasibility()</a></code> (traffic-light pre-flight sample-size, active-parent, multi-visit, missingness/blank-string, complete-case/overlap, and zero-data Track B DP SNR advisor with anti-upsampling safeguards), <code><a href="reference/diagnose.html">diagnose()</a></code> (marginal fit, correlation-matrix difference, categorical association via Cramer’s V, propensity pMSE, and <code>missingness</code> NA/blank/pattern-TVD fidelity), <code><a href="reference/diagnose_relational.html">diagnose_relational()</a></code> (4-layer multi-table scorecard), <code><a href="reference/diagnose_stepwise.html">diagnose_stepwise()</a></code>, <code><a href="reference/compare_orders.html">compare_orders()</a></code>, and <code><a href="reference/disclosure_risk.html">disclosure_risk()</a></code> (replicated uniques, distance-to-closest-record, membership-inference AUC, and TCAP attribute-disclosure via <code>target =</code>).</li>
 <li>
 <strong>Missing values &amp; blank strings.</strong> Track A defaults to <code>missingness = "preserve"</code> (companion indicator + observed-only value model) with opt-in <code>"impute"</code> (conditional draws, keeping 100%-<code>NA</code> columns <code>NA</code>). Track B defaults to <code>na_handling = "clamp"</code> with opt-in <code>na_handling = "bin"</code> (or a column-name vector) to reserve a dedicated DP-accounted <code>NA</code> cell decoded back to typed <code>NA</code>s. Blank/whitespace strings stay untouched unless <code>blank_as_na = TRUE</code> is explicitly set in <code><a href="reference/synth_control.html">synth_control()</a></code> / <code><a href="reference/dp_control.html">dp_control()</a></code>.</li>
+<li>
+<strong>Native survival (<code>Surv</code>) outcomes.</strong> Right-, left-, interval-, counting-process, and competing-risks <code><a href="https://rdrr.io/pkg/survival/man/Surv.html" class="external-link">survival::Surv</a></code> columns synthesize natively across Track A, Track B DP (with fail-closed public bounds), longitudinal, and linked tables (<code>metric = "km"</code> Kaplan–Meier distance in <code><a href="reference/diagnose.html">diagnose()</a></code>, step KM plots, survival-aware DCR in <code><a href="reference/disclosure_risk.html">disclosure_risk()</a></code>, and low-event checks in <code><a href="reference/check_feasibility.html">check_feasibility()</a></code>), with zero non-base <code>Imports</code>.</li>
+<li>
+<strong>Survey weights &amp; IPF raking.</strong> Track A accepts <code>synth_control(weights = ...)</code> (column name or positive vector) for weighted resampling and model fitting; <code>diagnose(..., weights = ..., syn_weights = ...)</code> scores weighted utility. Exported <code><a href="reference/rake_weights.html">rake_weights()</a></code> calibrates any Track A or Track B synthetic table to public marginal/joint targets via iterative proportional fitting (with optional trimming and systematic PPS resampling).</li>
 <li>
 <strong>Performance.</strong> Optional <code>data.table</code> fast-path and parallel replicates (<code>synth_control(parallel = TRUE)</code>) with reproducible L’Ecuyer streams.</li>
 </ul>

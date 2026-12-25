@@ -62,6 +62,6 @@ synth_glm(res, y ~ x, family = binomial())
 #> <flexsynth_pool> pooled inference from 5 synthetic dataset(s)
 #>   rule: synthpop   population inference   (n = 400, k = 400)
 #>         term estimate std.error statistic  p.value conf.low conf.high
-#>  (Intercept) -0.54878   0.13455    -4.079 4.53e-05 -0.81249  -0.28508
-#>            x  1.27192   0.15793     8.053 8.05e-16  0.96237   1.58146
+#>  (Intercept) -0.39439   0.13009    -3.032 2.43e-03 -0.64936  -0.13942
+#>            x  1.20126   0.15244     7.880 3.27e-15  0.90248   1.50004
 ```

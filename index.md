@@ -122,6 +122,27 @@ It ships **two engines behind one interface**:
   [`synth_control()`](https://lauyeehow1986-hub.github.io/Flexsynth/reference/synth_control.md)
   /
   [`dp_control()`](https://lauyeehow1986-hub.github.io/Flexsynth/reference/dp_control.md).
+- **Native survival (`Surv`) outcomes.** Right-, left-, interval-,
+  counting-process, and competing-risks
+  [`survival::Surv`](https://rdrr.io/pkg/survival/man/Surv.html) columns
+  synthesize natively across Track A, Track B DP (with fail-closed
+  public bounds), longitudinal, and linked tables (`metric = "km"`
+  Kaplan–Meier distance in
+  [`diagnose()`](https://lauyeehow1986-hub.github.io/Flexsynth/reference/diagnose.md),
+  step KM plots, survival-aware DCR in
+  [`disclosure_risk()`](https://lauyeehow1986-hub.github.io/Flexsynth/reference/disclosure_risk.md),
+  and low-event checks in
+  [`check_feasibility()`](https://lauyeehow1986-hub.github.io/Flexsynth/reference/check_feasibility.md)),
+  with zero non-base `Imports`.
+- **Survey weights & IPF raking.** Track A accepts
+  `synth_control(weights = ...)` (column name or positive vector) for
+  weighted resampling and model fitting;
+  `diagnose(..., weights = ..., syn_weights = ...)` scores weighted
+  utility. Exported
+  [`rake_weights()`](https://lauyeehow1986-hub.github.io/Flexsynth/reference/rake_weights.md)
+  calibrates any Track A or Track B synthetic table to public
+  marginal/joint targets via iterative proportional fitting (with
+  optional trimming and systematic PPS resampling).
 - **Performance.** Optional `data.table` fast-path and parallel
   replicates (`synth_control(parallel = TRUE)`) with reproducible
   L’Ecuyer streams.
