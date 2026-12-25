@@ -1684,6 +1684,19 @@ plot.flexsynth_relational_diagnosis <- function(
 .default_flexsynth_oracle_generator <- function(
     parent_tables, child_name, real_child, fks, pk, roles, seed = NULL
 ) {
+  has_ns <- exists("rel_fk", mode = "function") &&
+    exists("rel_schema", mode = "function") &&
+    exists("synth_linked", mode = "function")
+  if (!has_ns && !requireNamespace("flexsynth", quietly = TRUE)) {
+    stop(
+      "Automatic oracle-parent synthesis requires 'flexsynth' or a custom 'oracle_generator'.",
+      call. = FALSE
+    )
+  }
+  fk_fn  <- if (has_ns) rel_fk else flexsynth::rel_fk
+  sch_fn <- if (has_ns) rel_schema else flexsynth::rel_schema
+  syn_fn <- if (has_ns) synth_linked else flexsynth::synth_linked
+
   sub_tabs <- c(parent_tables, stats::setNames(list(real_child), child_name))
   sub_roles <- c(
     stats::setNames(as.list(rep("lookup", length(parent_tables))), names(parent_tables)),
@@ -1691,11 +1704,11 @@ plot.flexsynth_relational_diagnosis <- function(
   )
   sub_pk <- pk[names(sub_tabs)]
   sub_fks <- lapply(fks, function(fk) {
-    rel_fk(fk$child, fk$child_col, fk$parent, fk$parent_col)
+    fk_fn(fk$child, fk$child_col, fk$parent, fk$parent_col)
   })
 
-  sch <- rel_schema(tables = sub_tabs, roles = sub_roles, pk = sub_pk, fks = sub_fks)
-  res <- synth_linked(sub_tabs, schema = sch, m = 1L, seed = seed)
+  sch <- sch_fn(tables = sub_tabs, roles = sub_roles, pk = sub_pk, fks = sub_fks)
+  res <- syn_fn(sub_tabs, schema = sch, m = 1L, seed = seed)
   syn_list <- as.list(res)
   if (length(syn_list) > 0L && !is.data.frame(syn_list[[1L]]) && is.list(syn_list[[1L]])) {
     syn_list <- syn_list[[1L]]

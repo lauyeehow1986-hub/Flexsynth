@@ -298,14 +298,12 @@ main <- function() {
   }
 
   if (action == "diagnose_relational") {
-    if (!source_dropin_file(dropin_dir, "diagnose_relational.R")) {
-      if (requireNamespace("flexsynth", quietly = TRUE) &&
-          exists("diagnose_relational", envir = asNamespace("flexsynth"))) {
-        suppressPackageStartupMessages(library(flexsynth))
-      } else {
-        write_resp(list(ok = FALSE, error = "diagnose_relational() not found in pkg_dropin/R or installed flexsynth."))
-        return(invisible(NULL))
-      }
+    if (requireNamespace("flexsynth", quietly = TRUE) &&
+        exists("diagnose_relational", envir = asNamespace("flexsynth"))) {
+      suppressPackageStartupMessages(library(flexsynth))
+    } else if (!source_dropin_file(dropin_dir, "diagnose_relational.R")) {
+      write_resp(list(ok = FALSE, error = "diagnose_relational() not found in installed flexsynth or R/."))
+      return(invisible(NULL))
     }
 
     real_tabs <- readRDS(p$real_rds_path)
