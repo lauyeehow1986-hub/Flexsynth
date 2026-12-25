@@ -21,6 +21,8 @@ described as differentially private.
 
 Useful links:
 
+- <https://lauyeehow1986-hub.github.io/Flexsynth/>
+
 - <https://github.com/lauyeehow1986-hub/Flexsynth>
 
 - Report bugs at <https://github.com/lauyeehow1986-hub/Flexsynth/issues>

@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">flexsynth</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.3.6</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -23,6 +23,7 @@
     <li><a class="dropdown-item" href="../articles/nested-longitudinal.html">Nested and longitudinal data</a></li>
     <li><a class="dropdown-item" href="../articles/linked-cardiac.html">Linked multi-table cardiac data</a></li>
     <li><a class="dropdown-item" href="../articles/star-and-fan-schemas.html">Star, Fan, Snowflake, and Diamond Relational Schemas</a></li>
+    <li><a class="dropdown-item" href="../articles/order-and-stepwise-diagnostics.html">Relational Schema Optimization, Stepwise Diagnostics, and Synthesis-Order Auditing</a></li>
     <li><a class="dropdown-item" href="../articles/differential-privacy.html">Differentially private synthesis (Track B)</a></li>
   </ul></li>
 <li class="active nav-item dropdown">
@@ -44,11 +45,27 @@
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Changelog</h1>
-      <small>Source: <a href="https://github.com/lauyeehow1986-hub/Flexsynth/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
+      <small>Source: <a href="https://github.com/lauyeehow1986-hub/Flexsynth/blob/v0.4.0/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="0.3.6" id="flexsynth-036">flexsynth 0.3.6<a class="anchor" aria-label="anchor" href="#flexsynth-036"></a></h2>
+<h2 class="pkg-version" data-toc-text="0.4.0" id="flexsynth-040">flexsynth 0.4.0<a class="anchor" aria-label="anchor" href="#flexsynth-040"></a></h2>
+<div class="section level3">
+<h3 id="new-features-0-4-0">New features<a class="anchor" aria-label="anchor" href="#new-features-0-4-0"></a></h3>
+<ul><li>
+<strong>4-layer relational diagnostics (<code><a href="../reference/diagnose_relational.html">diagnose_relational()</a></code>):</strong> Adds null-calibrated per-table scorecards (marginal, association, pMSE ratio, C2ST AUC with Phipson-Smyth permutation p-values), per-FK <code>CardinalityShapeSimilarity</code> (with zero-child gap and orphan rate), multi-hop <code>C2ST-Agg</code> parent-vs-aggregated discrimination contrast, and oracle-parent vs. synthetic-parent error propagation decomposition (<code>UPSTREAM_PROPAGATION</code> vs. <code>CHILD_MODEL_BOTTLENECK</code>), plus <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code>, <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code>, <code><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame()</a></code>, and 4-panel base-R <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code>.</li>
+<li>
+<strong>Automatic driver scoring, CMI FK ordering &amp; sequential sibling-summary conditioning (<code>rel_ordering.R</code>):</strong> Adds <code><a href="../reference/sibling_control.html">sibling_control()</a></code>, 5-criterion <code><a href="../reference/score_driver_fks.html">score_driver_fks()</a></code> (disqualifying <code>coherent_via</code> Diamond edges), greedy Miller-Madow conditional mutual-information FK ordering via <code><a href="../reference/order_fks_cmi.html">order_fks_cmi()</a></code>, and CMI-ordered sequential Fan sibling-spoke chains via <code><a href="../reference/order_siblings_cmi.html">order_siblings_cmi()</a></code>.</li>
+<li>
+<strong>Upgraded <code><a href="../reference/rel_schema.html">rel_schema()</a></code>, <code><a href="../reference/synth_linked.html">synth_linked()</a></code>, and <code>synth_linked_result</code>:</strong> Adds <code>auto_driver = TRUE</code>, <code>fk_order = "cmi"</code>, <code>sibling_bridge = "sequential"</code> (automatically enabling conditional count modeling on transient <code>..sib_*</code> summaries and stripping all helpers before return), fail-closed Track B DP guard for <code>sibling_bridge = "sequential"</code>, direct <code>synth_linked(schema)</code> / <code>synth_linked(schema = sch)</code> call support, <code><a href="https://rdrr.io/r/base/list.html" class="external-link">as.list()</a></code> support for <code>m &gt; 1</code> replicate collections, and full backward compatibility with v0.3.6 schemas, <code><a href="../reference/rule_sum.html">rule_sum()</a></code>, temporal types, and Track B DP.</li>
+<li>
+<strong>High-level relational workflow wrappers (<code>rel_wrappers.R</code>):</strong> Adds <code><a href="../reference/rel_optimize_schema.html">rel_optimize_schema()</a></code>, <code><a href="../reference/synth_linked_auto.html">synth_linked_auto()</a></code>, <code><a href="../reference/diagnose_stepwise.html">diagnose_stepwise()</a></code> (stepwise prefix trajectory + DAG-admissible Priority-Aware Shapley Value drag with <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code>/<code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code>), and <code><a href="../reference/compare_orders.html">compare_orders()</a></code> (topological linear extension comparison + Order-Sensitivity Variance Index <code>OSVI</code> with <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code>/<code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code>).</li>
+<li>
+<strong>Vignette &amp; tests:</strong> Adds <code>vignettes/order-and-stepwise-diagnostics.Rmd</code> (<code>litedown::vignette</code>) and 8 CRAN-safe <code>testthat</code> suites covering relational ordering, 4-layer diagnostics, stepwise addition, order invariance, cross-spoke Star coupling, linked missingness parity, <code>dm</code> round-trips, and high-level wrappers.</li>
+</ul></div>
+</div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.3.6" id="flexsynth-036">flexsynth 0.3.6<a class="anchor" aria-label="anchor" href="#flexsynth-036"></a></h2><p class="text-muted">CRAN release: 2026-12-03</p>
 <div class="section level3">
 <h3 id="bug-fixes-0-3-6">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-0-3-6"></a></h3>
 <ul><li>Bounded unordered categorical response cardinality (<code>&gt; 20</code> levels -&gt; top 19 + catch-all during tree construction only) in <code>ctree_fit()</code> to eliminate cubic <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>O</mi><mo stretchy="false" form="prefix">(</mo><mo stretchy="false" form="prefix">(</mo><msub><mi>K</mi><mi>y</mi></msub><msub><mi>K</mi><mi>x</mi></msub><msup><mo stretchy="false" form="postfix">)</mo><mn>3</mn></msup><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">O((K_y K_x)^3)</annotation></semantics></math> covariance hangs in <code><a href="https://rdrr.io/pkg/partykit/man/ctree.html" class="external-link">partykit::ctree()</a></code> on high-cardinality targets (<code>vcd::Baseball</code> <code>name2</code>), while still sampling full uncollapsed original values from terminal leaves.</li>

@@ -19,7 +19,7 @@ parent."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">flexsynth</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.3.6</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -35,6 +35,7 @@ parent."></head><body>
     <li><a class="dropdown-item" href="../articles/nested-longitudinal.html">Nested and longitudinal data</a></li>
     <li><a class="dropdown-item" href="../articles/linked-cardiac.html">Linked multi-table cardiac data</a></li>
     <li><a class="dropdown-item" href="../articles/star-and-fan-schemas.html">Star, Fan, Snowflake, and Diamond Relational Schemas</a></li>
+    <li><a class="dropdown-item" href="../articles/order-and-stepwise-diagnostics.html">Relational Schema Optimization, Stepwise Diagnostics, and Synthesis-Order Auditing</a></li>
     <li><a class="dropdown-item" href="../articles/differential-privacy.html">Differentially private synthesis (Track B)</a></li>
   </ul></li>
 <li class="nav-item dropdown">
@@ -56,7 +57,7 @@ parent."></head><body>
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Jointly synthesise multiple linked nested / longitudinal tables</h1>
-      <small class="dont-index">Source: <a href="https://github.com/lauyeehow1986-hub/Flexsynth/blob/main/R/synth-linked.R" class="external-link"><code>R/synth-linked.R</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/lauyeehow1986-hub/Flexsynth/blob/v0.4.0/R/synth-linked.R" class="external-link"><code>R/synth-linked.R</code></a></small>
       <div class="d-none name"><code>synth_linked.Rd</code></div>
     </div>
 
@@ -73,7 +74,7 @@ parent.</p>
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">synth_linked</span><span class="op">(</span></span>
-<span>  <span class="va">tables</span>,</span>
+<span>  tables <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  structures <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  keys <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  method <span class="op">=</span> <span class="st">"cart"</span>,</span>
@@ -92,7 +93,9 @@ parent.</p>
 
 
 <dl><dt id="arg-tables">tables<a class="anchor" aria-label="anchor" href="#arg-tables"></a></dt>
-<dd><p>Named list of input <code>data.frame</code>s (one per table).</p></dd>
+<dd><p>Named list of input <code>data.frame</code>s (one per table), or a
+<code><a href="rel_schema.html">rel_schema()</a></code> object when <code>schema</code> is omitted. Optional when <code>schema</code> is
+supplied directly.</p></dd>
 
 
 <dt id="arg-structures">structures<a class="anchor" aria-label="anchor" href="#arg-structures"></a></dt>

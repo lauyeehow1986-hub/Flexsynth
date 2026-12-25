@@ -12,5 +12,8 @@
   data](https://lauyeehow1986-hub.github.io/Flexsynth/articles/linked-cardiac.md):
 - [Star, Fan, Snowflake, and Diamond Relational
   Schemas](https://lauyeehow1986-hub.github.io/Flexsynth/articles/star-and-fan-schemas.md):
+- [Relational Schema Optimization, Stepwise Diagnostics, and
+  Synthesis-Order
+  Auditing](https://lauyeehow1986-hub.github.io/Flexsynth/articles/order-and-stepwise-diagnostics.md):
 - [Differentially private synthesis (Track
   B)](https://lauyeehow1986-hub.github.io/Flexsynth/articles/differential-privacy.md):

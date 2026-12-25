@@ -62,6 +62,9 @@ rel_fk("admissions", "patient_id", "patients", "patient_id", driver = TRUE)
 #> $driver
 #> [1] TRUE
 #> 
+#> $explicit_driver
+#> [1] TRUE
+#> 
 #> $coherent_via
 #> NULL
 #> 

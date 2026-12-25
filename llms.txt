@@ -267,6 +267,10 @@ differential privacy.
 - [`dp_control()`](https://lauyeehow1986-hub.github.io/Flexsynth/reference/dp_control.md)
   : Differential-privacy controls (Track B)
 
+- [`sibling_control()`](https://lauyeehow1986-hub.github.io/Flexsynth/reference/sibling_control.md)
+  : Control Parameters for Sequential Sibling-Summary Conditioning & CMI
+  Scoring
+
 - [`rel_schema()`](https://lauyeehow1986-hub.github.io/Flexsynth/reference/rel_schema.md)
   : Build a multi-table relational schema for Star, Fan, Snowflake, and
   DAG synthesis
@@ -282,6 +286,27 @@ differential privacy.
   :
 
   Coerce an external schema object to a `rel_schema`
+
+- [`score_driver_fks()`](https://lauyeehow1986-hub.github.io/Flexsynth/reference/score_driver_fks.md)
+  :
+
+  Score Candidate Foreign Keys to Select the Cardinality Driver
+  (`driver = TRUE`)
+
+- [`order_fks_cmi()`](https://lauyeehow1986-hub.github.io/Flexsynth/reference/order_fks_cmi.md)
+  : Order Non-Driver Foreign Keys via Greedy Conditional Mutual
+  Information (CMI)
+
+- [`order_siblings_cmi()`](https://lauyeehow1986-hub.github.io/Flexsynth/reference/order_siblings_cmi.md)
+  : Order Sibling Spokes Under Shared Fan Hubs via Greedy CMI
+
+- [`rel_optimize_schema()`](https://lauyeehow1986-hub.github.io/Flexsynth/reference/rel_optimize_schema.md)
+  :
+
+  Optimize an Existing `rel_schema` Object in One Pass
+
+- [`synth_linked_auto()`](https://lauyeehow1986-hub.github.io/Flexsynth/reference/synth_linked_auto.md)
+  : One-Call Optimized Multi-Table Relational Synthesis
 
 ## Methods
 
@@ -319,10 +344,28 @@ integrity checks for linked output.
 
 - [`diagnose()`](https://lauyeehow1986-hub.github.io/Flexsynth/reference/diagnose.md)
   : Utility diagnostics comparing synthetic data to the real data
+
+- [`diagnose_relational()`](https://lauyeehow1986-hub.github.io/Flexsynth/reference/diagnose_relational.md)
+  : Comprehensive Relational Diagnostics for Multi-Table Synthetic Data
+
+- [`plot(`*`<flexsynth_relational_diagnosis>`*`)`](https://lauyeehow1986-hub.github.io/Flexsynth/reference/plot.flexsynth_relational_diagnosis.md)
+  : Base-R Diagnostic Visuals for Relational Synthetic Data
+
+- [`diagnose_stepwise()`](https://lauyeehow1986-hub.github.io/Flexsynth/reference/diagnose_stepwise.md)
+  : Measure Stepwise Multi-Table Addition Degradation and PASV Table
+  Drag
+
+- [`compare_orders()`](https://lauyeehow1986-hub.github.io/Flexsynth/reference/compare_orders.md)
+  :
+
+  Audit Topological Synthesis-Order Sensitivity (`compare_orders`)
+
 - [`plot(`*`<flexsynth_diagnostics>`*`)`](https://lauyeehow1986-hub.github.io/Flexsynth/reference/plot.flexsynth_diagnostics.md)
   : Plot utility diagnostics
+
 - [`disclosure_risk()`](https://lauyeehow1986-hub.github.io/Flexsynth/reference/disclosure_risk.md)
   : Empirical disclosure-risk diagnostics for synthetic data
+
 - [`check_linkage()`](https://lauyeehow1986-hub.github.io/Flexsynth/reference/check_linkage.md)
   : Check referential integrity of linked tables
 
@@ -347,5 +390,8 @@ integrity checks for linked output.
   data](https://lauyeehow1986-hub.github.io/Flexsynth/articles/linked-cardiac.md):
 - [Star, Fan, Snowflake, and Diamond Relational
   Schemas](https://lauyeehow1986-hub.github.io/Flexsynth/articles/star-and-fan-schemas.md):
+- [Relational Schema Optimization, Stepwise Diagnostics, and
+  Synthesis-Order
+  Auditing](https://lauyeehow1986-hub.github.io/Flexsynth/articles/order-and-stepwise-diagnostics.md):
 - [Differentially private synthesis (Track
   B)](https://lauyeehow1986-hub.github.io/Flexsynth/articles/differential-privacy.md):

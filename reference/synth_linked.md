@@ -13,7 +13,7 @@ each child table is then generated from its synthetic parent.
 
 ``` r
 synth_linked(
-  tables,
+  tables = NULL,
   structures = NULL,
   keys = NULL,
   method = "cart",
@@ -31,7 +31,10 @@ synth_linked(
 
 - tables:
 
-  Named list of input `data.frame`s (one per table).
+  Named list of input `data.frame`s (one per table), or a
+  [`rel_schema()`](https://lauyeehow1986-hub.github.io/Flexsynth/reference/rel_schema.md)
+  object when `schema` is omitted. Optional when `schema` is supplied
+  directly.
 
 - structures:
 

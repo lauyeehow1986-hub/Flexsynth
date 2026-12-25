@@ -1,6 +1,68 @@
 # Changelog
 
+## flexsynth 0.4.0
+
+### New features
+
+- **4-layer relational diagnostics
+  ([`diagnose_relational()`](https://lauyeehow1986-hub.github.io/Flexsynth/reference/diagnose_relational.md)):**
+  Adds null-calibrated per-table scorecards (marginal, association, pMSE
+  ratio, C2ST AUC with Phipson-Smyth permutation p-values), per-FK
+  `CardinalityShapeSimilarity` (with zero-child gap and orphan rate),
+  multi-hop `C2ST-Agg` parent-vs-aggregated discrimination contrast, and
+  oracle-parent vs. synthetic-parent error propagation decomposition
+  (`UPSTREAM_PROPAGATION` vs. `CHILD_MODEL_BOTTLENECK`), plus
+  [`print()`](https://rdrr.io/r/base/print.html),
+  [`summary()`](https://rdrr.io/r/base/summary.html),
+  [`as.data.frame()`](https://rdrr.io/r/base/as.data.frame.html), and
+  4-panel base-R
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html).
+- **Automatic driver scoring, CMI FK ordering & sequential
+  sibling-summary conditioning (`rel_ordering.R`):** Adds
+  [`sibling_control()`](https://lauyeehow1986-hub.github.io/Flexsynth/reference/sibling_control.md),
+  5-criterion
+  [`score_driver_fks()`](https://lauyeehow1986-hub.github.io/Flexsynth/reference/score_driver_fks.md)
+  (disqualifying `coherent_via` Diamond edges), greedy Miller-Madow
+  conditional mutual-information FK ordering via
+  [`order_fks_cmi()`](https://lauyeehow1986-hub.github.io/Flexsynth/reference/order_fks_cmi.md),
+  and CMI-ordered sequential Fan sibling-spoke chains via
+  [`order_siblings_cmi()`](https://lauyeehow1986-hub.github.io/Flexsynth/reference/order_siblings_cmi.md).
+- **Upgraded
+  [`rel_schema()`](https://lauyeehow1986-hub.github.io/Flexsynth/reference/rel_schema.md),
+  [`synth_linked()`](https://lauyeehow1986-hub.github.io/Flexsynth/reference/synth_linked.md),
+  and `synth_linked_result`:** Adds `auto_driver = TRUE`,
+  `fk_order = "cmi"`, `sibling_bridge = "sequential"` (automatically
+  enabling conditional count modeling on transient `..sib_*` summaries
+  and stripping all helpers before return), fail-closed Track B DP guard
+  for `sibling_bridge = "sequential"`, direct `synth_linked(schema)` /
+  `synth_linked(schema = sch)` call support,
+  [`as.list()`](https://rdrr.io/r/base/list.html) support for `m > 1`
+  replicate collections, and full backward compatibility with v0.3.6
+  schemas,
+  [`rule_sum()`](https://lauyeehow1986-hub.github.io/Flexsynth/reference/rule_sum.md),
+  temporal types, and Track B DP.
+- **High-level relational workflow wrappers (`rel_wrappers.R`):** Adds
+  [`rel_optimize_schema()`](https://lauyeehow1986-hub.github.io/Flexsynth/reference/rel_optimize_schema.md),
+  [`synth_linked_auto()`](https://lauyeehow1986-hub.github.io/Flexsynth/reference/synth_linked_auto.md),
+  [`diagnose_stepwise()`](https://lauyeehow1986-hub.github.io/Flexsynth/reference/diagnose_stepwise.md)
+  (stepwise prefix trajectory + DAG-admissible Priority-Aware Shapley
+  Value drag with
+  [`print()`](https://rdrr.io/r/base/print.html)/[`plot()`](https://rdrr.io/r/graphics/plot.default.html)),
+  and
+  [`compare_orders()`](https://lauyeehow1986-hub.github.io/Flexsynth/reference/compare_orders.md)
+  (topological linear extension comparison + Order-Sensitivity Variance
+  Index `OSVI` with
+  [`print()`](https://rdrr.io/r/base/print.html)/[`plot()`](https://rdrr.io/r/graphics/plot.default.html)).
+- **Vignette & tests:** Adds
+  `vignettes/order-and-stepwise-diagnostics.Rmd` (`litedown::vignette`)
+  and 8 CRAN-safe `testthat` suites covering relational ordering,
+  4-layer diagnostics, stepwise addition, order invariance, cross-spoke
+  Star coupling, linked missingness parity, `dm` round-trips, and
+  high-level wrappers.
+
 ## flexsynth 0.3.6
+
+CRAN release: 2026-12-03
 
 ### Bug fixes
 

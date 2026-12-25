@@ -13,7 +13,7 @@ synth_linked()."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">flexsynth</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.3.6</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -29,6 +29,7 @@ synth_linked()."></head><body>
     <li><a class="dropdown-item" href="../articles/nested-longitudinal.html">Nested and longitudinal data</a></li>
     <li><a class="dropdown-item" href="../articles/linked-cardiac.html">Linked multi-table cardiac data</a></li>
     <li><a class="dropdown-item" href="../articles/star-and-fan-schemas.html">Star, Fan, Snowflake, and Diamond Relational Schemas</a></li>
+    <li><a class="dropdown-item" href="../articles/order-and-stepwise-diagnostics.html">Relational Schema Optimization, Stepwise Diagnostics, and Synthesis-Order Auditing</a></li>
     <li><a class="dropdown-item" href="../articles/differential-privacy.html">Differentially private synthesis (Track B)</a></li>
   </ul></li>
 <li class="nav-item dropdown">
@@ -50,7 +51,7 @@ synth_linked()."></head><body>
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Build a multi-table relational schema for Star, Fan, Snowflake, and DAG synthesis</h1>
-      <small class="dont-index">Source: <a href="https://github.com/lauyeehow1986-hub/Flexsynth/blob/main/R/schema.R" class="external-link"><code>R/schema.R</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/lauyeehow1986-hub/Flexsynth/blob/v0.4.0/R/schema.R" class="external-link"><code>R/schema.R</code></a></small>
       <div class="d-none name"><code>rel_schema.Rd</code></div>
     </div>
 
@@ -70,8 +71,14 @@ Fan schemas (<code>sibling_bridge</code>), and sum-conservation rules (<code><a 
 <span>  pk <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  structures <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  privacy_root <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  sibling_bridge <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"none"</span>, <span class="st">"cluster"</span>, <span class="st">"summary"</span><span class="op">)</span>,</span>
-<span>  sum_rules <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  sibling_bridge <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"none"</span>, <span class="st">"cluster"</span>, <span class="st">"summary"</span>, <span class="st">"sequential"</span><span class="op">)</span>,</span>
+<span>  sum_rules <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  auto_driver <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  fk_order <span class="op">=</span> <span class="st">"cmi"</span>,</span>
+<span>  sibling_order <span class="op">=</span> <span class="st">"auto_cmi"</span>,</span>
+<span>  sibling_ctrl <span class="op">=</span> <span class="fu"><a href="sibling_control.html">sibling_control</a></span><span class="op">(</span><span class="op">)</span>,</span>
+<span>  cmi_alpha <span class="op">=</span> <span class="fl">0.6</span>,</span>
+<span>  rules <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -109,11 +116,41 @@ privacy unit in Track B DP releases.</p></dd>
 
 <dt id="arg-sibling-bridge">sibling_bridge<a class="anchor" aria-label="anchor" href="#arg-sibling-bridge"></a></dt>
 <dd><p>Strategy for preserving cross-sibling correlation in
-<code>1:N</code> + <code>1:M</code> Fan schemas (<code>"none"</code>, <code>"cluster"</code>, or <code>"summary"</code>).</p></dd>
+<code>1:N</code> + <code>1:M</code> Fan schemas (<code>"none"</code>, <code>"cluster"</code>, <code>"summary"</code>, or
+<code>"sequential"</code>).</p></dd>
 
 
 <dt id="arg-sum-rules">sum_rules<a class="anchor" aria-label="anchor" href="#arg-sum-rules"></a></dt>
 <dd><p>Optional list of <code><a href="rule_sum.html">rule_sum()</a></code> objects.</p></dd>
+
+
+<dt id="arg-auto-driver">auto_driver<a class="anchor" aria-label="anchor" href="#arg-auto-driver"></a></dt>
+<dd><p>Logical; if <code>TRUE</code> (default), automatically scores
+incoming FKs via <code><a href="score_driver_fks.html">score_driver_fks()</a></code> whenever no explicit <code>driver = TRUE</code>
+is set on a multi-parent table.</p></dd>
+
+
+<dt id="arg-fk-order">fk_order<a class="anchor" aria-label="anchor" href="#arg-fk-order"></a></dt>
+<dd><p>Character (<code>"cmi"</code>, <code>"schema"</code>) or named list mapping child
+table names to explicit FK column vectors.</p></dd>
+
+
+<dt id="arg-sibling-order">sibling_order<a class="anchor" aria-label="anchor" href="#arg-sibling-order"></a></dt>
+<dd><p>Character (<code>"auto_cmi"</code>, <code>"schema"</code>) or named list
+mapping Fan hub table names to explicit spoke vectors.</p></dd>
+
+
+<dt id="arg-sibling-ctrl">sibling_ctrl<a class="anchor" aria-label="anchor" href="#arg-sibling-ctrl"></a></dt>
+<dd><p>A <code><a href="sibling_control.html">sibling_control()</a></code> object.</p></dd>
+
+
+<dt id="arg-cmi-alpha">cmi_alpha<a class="anchor" aria-label="anchor" href="#arg-cmi-alpha"></a></dt>
+<dd><p>Numeric in <code>[0, 1]</code>; attribute vs. cross-FK CMI trade-off
+for <code><a href="order_fks_cmi.html">order_fks_cmi()</a></code> (default <code>0.6</code>).</p></dd>
+
+
+<dt id="arg-rules">rules<a class="anchor" aria-label="anchor" href="#arg-rules"></a></dt>
+<dd><p>Alias for <code>sum_rules</code> for compatibility with v0.4.0 helpers.</p></dd>
 
 </dl></div>
     <div class="section level2">

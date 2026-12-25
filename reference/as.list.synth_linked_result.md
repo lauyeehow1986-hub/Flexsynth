@@ -21,7 +21,8 @@ as.list(x, ...)
 
 ## Value
 
-A named list of synthetic `data.frame`s (for `m == 1`).
+A named list of synthetic `data.frame`s (when `m == 1`), or a list of
+`m` such named lists (when `m > 1`).
 
 ## Examples
 
