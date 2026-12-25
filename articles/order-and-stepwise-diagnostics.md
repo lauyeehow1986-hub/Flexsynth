@@ -407,26 +407,26 @@ print(diag_opt, digits = 3L)
 
     ## flexsynth Relational Diagnosis
     ##   Tables: 6 | FK Edges: 6 | Replicates: 2 | Classifier: ranger | Null: permutation (B=50)
-    ##   Calibrated Table Utility : mean = 0.955, min = 0.899 (weakest: fact_claim_line)
+    ##   Calibrated Table Utility : mean = 0.954, min = 0.901 (weakest: fact_claim_line)
     ##   CardinalityShapeSim      : mean = 0.856, min = 0.667 | max orphan rate = 0.0000
     ##   C2ST-Agg (Multi-Table)   : mean AUC = 0.648 | mean fidelity = 0.703
-    ##   Error Propagation Share  : mean rho_prop = 0.091
+    ##   Error Propagation Share  : mean rho_prop = 0.103
     ## 
     ## Per-Table Null-Calibrated Scorecard (worst -> best):
     ##               table n_real n_syn calibrated_utility marg_sim_cal assoc_sim_cal
-    ##     fact_claim_line    683 677.5              0.899        0.926         1.000
-    ##  fact_outpatient_rx    311 379.0              0.914        0.969         1.000
-    ##      fact_admission    293 290.5              0.934        0.962         0.984
-    ##         dim_patient    150 150.0              0.982        1.000         1.000
+    ##     fact_claim_line    683 677.5              0.901        0.925         1.000
+    ##  fact_outpatient_rx    311 379.0              0.919        0.969         1.000
+    ##      fact_admission    293 290.5              0.933        0.962         0.982
+    ##         dim_patient    150 150.0              0.974        1.000         1.000
     ##        dim_hospital      4   4.0              1.000        1.000         1.000
     ##             dim_icd      6   6.0              1.000        1.000            NA
     ##  pmse_ratio c2st_auc c2st_p_perm bottleneck
-    ##       3.268    0.625       0.020    HEALTHY
-    ##       2.029    0.634       0.020    HEALTHY
-    ##       2.038    0.591       0.020    HEALTHY
-    ##       0.916    0.545       0.147    HEALTHY
+    ##       3.315    0.620       0.020    HEALTHY
+    ##       1.997    0.627       0.020    HEALTHY
+    ##       2.186    0.590       0.029    HEALTHY
+    ##       0.874    0.556       0.108    HEALTHY
     ##          NA    0.500       1.000    HEALTHY
-    ##       0.610    0.500       1.000    HEALTHY
+    ##       2.742    0.500       1.000    HEALTHY
     ## 
     ## CardinalityShapeSimilarity (per FK edge):
     ##          parent              child cardinality_shape_similarity card_cal
@@ -462,9 +462,9 @@ print(diag_opt, digits = 3L)
     ##  fact_outpatient_rx                      dim_patient             0.236
     ##      fact_admission dim_patient+dim_hospital+dim_icd             0.150
     ##  e_oracle_composite e_prop_composite propagation_share amplification_factor
-    ##               0.185            0.053             0.220                1.313
-    ##               0.224            0.012             0.054                0.708
-    ##               0.163           -0.013             0.000                0.000
+    ##               0.178            0.061             0.255                1.307
+    ##               0.224            0.012             0.054                0.637
+    ##               0.178           -0.028             0.000                0.000
     ##               diagnosis
     ##  CHILD_MODEL_BOTTLENECK
     ##  CHILD_MODEL_BOTTLENECK

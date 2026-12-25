@@ -1,5 +1,59 @@
 # Changelog
 
+## flexsynth 0.5.1
+
+### Bug fixes
+
+Hardening patches from the Round 1 1,000-dataset open-source validation
+sweep (`984/1,000` passed on `v0.5.0`; all 16 findings traced and
+fixed):
+
+- **`cramers_v()` (`R/diagnose.R`):** Filtered zero-sum rows and columns
+  from contingency tables before
+  [`stats::chisq.test()`](https://rdrr.io/r/stats/chisq.test.html) and
+  guarded `nrow < 2`, `ncol < 2`, `n <= 1`, and non-finite
+  statistics/denominators, preventing
+  `at least one entry of 'x' must be positive` errors on sparse or
+  disjoint categorical columns.
+- **`smooth_draw()` (`R/methods.R`):** Filtered to finite entries
+  (`is.finite(val)`) before calling
+  [`stats::bw.nrd0()`](https://rdrr.io/r/stats/bandwidth.html), guarded
+  `< 3` finite values and empty finite `yref`, and preserved `NA`/`NaN`
+  slots and integer storage.
+- **Ordered-factor preservation & high-cardinality `contr.poly` guard
+  (`R/methods.R`, `R/engine-cart.R`):** Preserved
+  `ordered = is.ordered(...)` in `logreg_draw()`, `polyreg_draw()`, and
+  `prep_predictors(..., levels_from = ...)`, preventing `rpart`
+  `.checkMFClasses` type-mismatch errors; demoted `> 12`-level ordered
+  factors to unordered factors inside `prune_linear_predictors()` before
+  [`stats::model.matrix()`](https://rdrr.io/r/stats/model.matrix.html)
+  to prevent [`contr.poly()`](https://rdrr.io/r/stats/contrast.html)
+  overflow.
+- **1-column matrix & `ts` S3 column handling (`R/engine-cart.R`,
+  `R/methods.R`, `R/diagnose.R`):** Coerced 1-column matrix/array
+  columns (e.g. [`scale()`](https://rdrr.io/r/base/scale.html) /
+  `nmatrix.1`) and [`stats::ts`](https://rdrr.io/r/stats/ts.html)
+  columns to plain vectors in `prep_predictors()`, `fit_var()`,
+  `univariate_diagnostics()`, and `pmse_diagnostics()`, preventing
+  `rpart` `"nmatrix.1"` mismatches and `[<-.ts`
+  `only replacement of elements is allowed` errors during
+  [`rbind()`](https://rdrr.io/r/base/cbind.html).
+- **High-cardinality categorical targets in `cart_fit()`
+  (`R/engine-cart.R`):** Short-circuited all-singleton unordered targets
+  (`max(tab) <= 1L`) to marginal leaf sampling, collapsed `> 20`-level
+  unordered categorical targets to top 19 + `".flexsynth_other"` during
+  tree fitting (matching `ctree_fit()`, while still drawing uncollapsed
+  original values from leaves), and tightened multi-class predictor
+  collapsing to `max_levels = 12L`, eliminating long `rpart`
+  split-search stalls.
+- **Explicit rejection of multi-column matrix/array columns
+  (`R/utils.R`):** `validate_synth_inputs()` now stops with a clear,
+  actionable message when `data` contains multi-column matrix/array
+  columns (such as
+  [`survival::Surv`](https://rdrr.io/pkg/survival/man/Surv.html)),
+  instructing users to split them into atomic columns before calling
+  [`synth()`](https://lauyeehow1986-hub.github.io/Flexsynth/reference/synth.md).
+
 ## flexsynth 0.5.0
 
 ### New features

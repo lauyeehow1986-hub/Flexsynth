@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">flexsynth</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -454,26 +454,26 @@ Diamond</strong> schema using:</p>
 <span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="va">diag_opt</span>, digits <span class="op">=</span> <span class="fl">3L</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## flexsynth Relational Diagnosis</span></span>
 <span><span class="co">##   Tables: 6 | FK Edges: 6 | Replicates: 2 | Classifier: ranger | Null: permutation (B=50)</span></span>
-<span><span class="co">##   Calibrated Table Utility : mean = 0.955, min = 0.899 (weakest: fact_claim_line)</span></span>
+<span><span class="co">##   Calibrated Table Utility : mean = 0.954, min = 0.901 (weakest: fact_claim_line)</span></span>
 <span><span class="co">##   CardinalityShapeSim      : mean = 0.856, min = 0.667 | max orphan rate = 0.0000</span></span>
 <span><span class="co">##   C2ST-Agg (Multi-Table)   : mean AUC = 0.648 | mean fidelity = 0.703</span></span>
-<span><span class="co">##   Error Propagation Share  : mean rho_prop = 0.091</span></span>
+<span><span class="co">##   Error Propagation Share  : mean rho_prop = 0.103</span></span>
 <span><span class="co">## </span></span>
 <span><span class="co">## Per-Table Null-Calibrated Scorecard (worst -&gt; best):</span></span>
 <span><span class="co">##               table n_real n_syn calibrated_utility marg_sim_cal assoc_sim_cal</span></span>
-<span><span class="co">##     fact_claim_line    683 677.5              0.899        0.926         1.000</span></span>
-<span><span class="co">##  fact_outpatient_rx    311 379.0              0.914        0.969         1.000</span></span>
-<span><span class="co">##      fact_admission    293 290.5              0.934        0.962         0.984</span></span>
-<span><span class="co">##         dim_patient    150 150.0              0.982        1.000         1.000</span></span>
+<span><span class="co">##     fact_claim_line    683 677.5              0.901        0.925         1.000</span></span>
+<span><span class="co">##  fact_outpatient_rx    311 379.0              0.919        0.969         1.000</span></span>
+<span><span class="co">##      fact_admission    293 290.5              0.933        0.962         0.982</span></span>
+<span><span class="co">##         dim_patient    150 150.0              0.974        1.000         1.000</span></span>
 <span><span class="co">##        dim_hospital      4   4.0              1.000        1.000         1.000</span></span>
 <span><span class="co">##             dim_icd      6   6.0              1.000        1.000            NA</span></span>
 <span><span class="co">##  pmse_ratio c2st_auc c2st_p_perm bottleneck</span></span>
-<span><span class="co">##       3.268    0.625       0.020    HEALTHY</span></span>
-<span><span class="co">##       2.029    0.634       0.020    HEALTHY</span></span>
-<span><span class="co">##       2.038    0.591       0.020    HEALTHY</span></span>
-<span><span class="co">##       0.916    0.545       0.147    HEALTHY</span></span>
+<span><span class="co">##       3.315    0.620       0.020    HEALTHY</span></span>
+<span><span class="co">##       1.997    0.627       0.020    HEALTHY</span></span>
+<span><span class="co">##       2.186    0.590       0.029    HEALTHY</span></span>
+<span><span class="co">##       0.874    0.556       0.108    HEALTHY</span></span>
 <span><span class="co">##          NA    0.500       1.000    HEALTHY</span></span>
-<span><span class="co">##       0.610    0.500       1.000    HEALTHY</span></span>
+<span><span class="co">##       2.742    0.500       1.000    HEALTHY</span></span>
 <span><span class="co">## </span></span>
 <span><span class="co">## CardinalityShapeSimilarity (per FK edge):</span></span>
 <span><span class="co">##          parent              child cardinality_shape_similarity card_cal</span></span>
@@ -509,9 +509,9 @@ Diamond</strong> schema using:</p>
 <span><span class="co">##  fact_outpatient_rx                      dim_patient             0.236</span></span>
 <span><span class="co">##      fact_admission dim_patient+dim_hospital+dim_icd             0.150</span></span>
 <span><span class="co">##  e_oracle_composite e_prop_composite propagation_share amplification_factor</span></span>
-<span><span class="co">##               0.185            0.053             0.220                1.313</span></span>
-<span><span class="co">##               0.224            0.012             0.054                0.708</span></span>
-<span><span class="co">##               0.163           -0.013             0.000                0.000</span></span>
+<span><span class="co">##               0.178            0.061             0.255                1.307</span></span>
+<span><span class="co">##               0.224            0.012             0.054                0.637</span></span>
+<span><span class="co">##               0.178           -0.028             0.000                0.000</span></span>
 <span><span class="co">##               diagnosis</span></span>
 <span><span class="co">##  CHILD_MODEL_BOTTLENECK</span></span>
 <span><span class="co">##  CHILD_MODEL_BOTTLENECK</span></span>
