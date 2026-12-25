@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">flexsynth</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.2</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -45,9 +45,20 @@
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Changelog</h1>
-      <small>Source: <a href="https://github.com/lauyeehow1986-hub/Flexsynth/blob/v0.5.1/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
+      <small>Source: <a href="https://github.com/lauyeehow1986-hub/Flexsynth/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.5.2" id="flexsynth-052">flexsynth 0.5.2<a class="anchor" aria-label="anchor" href="#flexsynth-052"></a></h2>
+<div class="section level3">
+<h3 id="bug-fixes-0-5-2">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-0-5-2"></a></h3>
+<p>Hardening patches from the Round 2 1,000-dataset open-source validation sweep (<code>998/1,000</code> passed on <code>v0.5.1</code>; both findings fixed):</p>
+<ul><li>
+<strong><code><a href="../reference/plot.flexsynth_diagnostics.html">plot.flexsynth_diagnostics()</a></code> (<code>R/diagnose.R</code>):</strong> Returns invisibly when <code>vars</code> selects zero columns, filters numeric columns with <code><a href="https://rdrr.io/r/base/is.finite.html" class="external-link">is.finite()</a></code>, and renders a clean <code>"Insufficient non-NA values"</code> panel instead of crashing <code><a href="https://rdrr.io/r/stats/density.html" class="external-link">stats::density()</a></code> when real or synthetic columns have <code>&lt; 2</code> finite values (or empty categorical vectors).</li>
+<li>
+<strong><code>logreg_fit()</code> / <code>logreg_draw()</code> (<code>R/methods.R</code>):</strong> Checks observed non-NA levels (<code><a href="https://rdrr.io/r/base/droplevels.html" class="external-link">droplevels()</a></code>) instead of declared levels so subsetted binary factors with unused levels work seamlessly (preserving all declared levels and <code><a href="https://rdrr.io/r/base/factor.html" class="external-link">is.ordered()</a></code> in draws), and gracefully falls back to <code>p_marg</code> when <code>proper = TRUE</code> bootstrap resampling yields a single class.</li>
+</ul></div>
+</div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.5.1" id="flexsynth-051">flexsynth 0.5.1<a class="anchor" aria-label="anchor" href="#flexsynth-051"></a></h2>
 <div class="section level3">
