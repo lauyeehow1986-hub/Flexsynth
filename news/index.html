@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">flexsynth</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.4</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.5</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -45,9 +45,20 @@
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Changelog</h1>
-      <small>Source: <a href="https://github.com/lauyeehow1986-hub/Flexsynth/blob/v0.5.4/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
+      <small>Source: <a href="https://github.com/lauyeehow1986-hub/Flexsynth/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.5.5" id="flexsynth-055">flexsynth 0.5.5<a class="anchor" aria-label="anchor" href="#flexsynth-055"></a></h2>
+<div class="section level3">
+<h3 id="bug-fixes--performance-0-5-5">Bug fixes &amp; performance<a class="anchor" aria-label="anchor" href="#bug-fixes--performance-0-5-5"></a></h3>
+<p>Performance hardening patch from the Round 6 1,000-dataset open-source validation sweep (<code>v0.5.4</code> stalled inside C LAPACK <code>dqrls</code> on wide OpenML tables with <code>&gt; 4,600</code> combined categorical dummy levels):</p>
+<ul><li>
+<strong><code>pmse_diagnostics()</code> (<code>R/diagnose.R</code>):</strong> Collapses categorical columns with <code>&gt; 32</code> combined levels to the top 31 most frequent levels plus <code>".flexsynth_other"</code> before fitting the propensity logistic/CART model, eliminating multi-minute LAPACK <code><a href="https://rdrr.io/r/stats/glm.html" class="external-link">glm()</a></code> stalls on high-cardinality real datasets.</li>
+<li>
+<strong><code>norm_fit()</code> / <code>glm_prep_design()</code> / <code>prune_linear_predictors()</code> (<code>R/methods.R</code>):</strong> Caps unordered categorical predictor cardinality at <code>max_levels = 32L</code> (top 31 + <code>".flexsynth_other"</code>) before <code><a href="https://rdrr.io/r/stats/model.matrix.html" class="external-link">stats::model.matrix()</a></code> and <code><a href="https://rdrr.io/r/stats/glm.html" class="external-link">stats::glm()</a></code>, matching <code>prep_predictors()</code>’s unseen-level alignment sentinel while keeping original uncollapsed values intact in draws.</li>
+</ul></div>
+</div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.5.4" id="flexsynth-054">flexsynth 0.5.4<a class="anchor" aria-label="anchor" href="#flexsynth-054"></a></h2>
 <div class="section level3">
