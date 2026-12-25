@@ -182,6 +182,13 @@ pmse_diagnostics <- function(real, syn, vars, propensity = "logistic") {
       rc <- as.character(r_sub[[v]])
       sc <- as.character(s_sub[[v]])
       lev <- union(unique(rc[!is.na(rc)]), unique(sc[!is.na(sc)]))
+      if (length(lev) > 32L) {
+        tab <- sort(table(c(rc[!is.na(rc)], sc[!is.na(sc)])), decreasing = TRUE)
+        top_levs <- names(tab)[seq_len(min(length(tab), 31L))]
+        rc <- ifelse(is.na(rc) | rc %in% top_levs, rc, ".flexsynth_other")
+        sc <- ifelse(is.na(sc) | sc %in% top_levs, sc, ".flexsynth_other")
+        lev <- c(top_levs, ".flexsynth_other")
+      }
       r_sub[[v]] <- factor(rc, levels = lev)
       s_sub[[v]] <- factor(sc, levels = lev)
     }

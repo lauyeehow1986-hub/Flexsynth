@@ -403,6 +403,15 @@ prune_linear_predictors <- function(xp, cc, drop_unused_levels = FALSE) {
         out[[nm]] <- factor(as.character(out[[nm]]),
                             levels = levels(out[[nm]]), ordered = FALSE)
       }
+      col <- out[[nm]]
+      if (is.factor(col) && !is.ordered(col) && nlevels(col) > 32L) {
+        ch <- as.character(col)
+        obs <- ch[cc]
+        tab <- sort(table(obs[!is.na(obs)]), decreasing = TRUE)
+        top_levs <- names(tab)[seq_len(min(length(tab), 31L))]
+        mapped <- ifelse(is.na(ch) | ch %in% top_levs, ch, ".flexsynth_other")
+        out[[nm]] <- factor(mapped, levels = c(top_levs, ".flexsynth_other"))
+      }
     }
   }
   out
@@ -424,7 +433,7 @@ norm_fit <- function(y, x, control) {
   if (!is.numeric(y)) {
     stop("method = \"norm\" needs a numeric target.", call. = FALSE)
   }
-  x_all <- prep_predictors(x)
+  x_all <- prep_predictors(x, max_levels = 32L)
   cc <- finite_rows(data.frame(.y = y, x_all, check.names = FALSE))
   if (!any(cc)) {
     if (!any(is.finite(y)))
@@ -574,7 +583,7 @@ method_pmm <- list(fit = pmm_fit, draw = pmm_draw,
 
 # --- logreg / polyreg / poisson: Base-R GLM synthesisers --------------------
 glm_prep_design <- function(y, x, control) {
-  x <- prep_predictors(x)
+  x <- prep_predictors(x, max_levels = 32L)
   yy <- y
   if (isTRUE(control$proper)) {
     bi <- sample.int(length(y), length(y), replace = TRUE)

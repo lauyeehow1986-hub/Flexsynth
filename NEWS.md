@@ -1,3 +1,12 @@
+# flexsynth 0.5.5
+
+## Bug fixes & performance
+
+Performance hardening patch from the Round 6 1,000-dataset open-source validation sweep (`v0.5.4` stalled inside C LAPACK `dqrls` on wide OpenML tables with `> 4,600` combined categorical dummy levels):
+
+* **`pmse_diagnostics()` (`R/diagnose.R`):** Collapses categorical columns with `> 32` combined levels to the top 31 most frequent levels plus `".flexsynth_other"` before fitting the propensity logistic/CART model, eliminating multi-minute LAPACK `glm()` stalls on high-cardinality real datasets.
+* **`norm_fit()` / `glm_prep_design()` / `prune_linear_predictors()` (`R/methods.R`):** Caps unordered categorical predictor cardinality at `max_levels = 32L` (top 31 + `".flexsynth_other"`) before `stats::model.matrix()` and `stats::glm()`, matching `prep_predictors()`'s unseen-level alignment sentinel while keeping original uncollapsed values intact in draws.
+
 # flexsynth 0.5.4
 
 ## Bug fixes
