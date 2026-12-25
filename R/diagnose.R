@@ -239,6 +239,61 @@ pmse_diagnostics <- function(real, syn, vars, propensity = "logistic") {
   )
 }
 
+# --- missingness & blank-string diagnostics -------------------------------
+
+missingness_diagnostics <- function(real, syn, vars) {
+  rows <- lapply(vars, function(v) {
+    xr <- real[[v]]; xs <- syn[[v]]
+    r_na <- if (length(xr)) mean(is.na(xr)) else NA_real_
+    s_na <- if (length(xs)) mean(is.na(xs)) else NA_real_
+    r_bl <- if (length(xr) && (is.character(xr) || is.factor(xr)))
+      mean(is_blank_string(xr)) else 0
+    s_bl <- if (length(xs) && (is.character(xs) || is.factor(xs)))
+      mean(is_blank_string(xs)) else 0
+    data.frame(
+      variable        = v,
+      real_na_rate    = r_na,
+      syn_na_rate     = s_na,
+      abs_na_diff     = abs(r_na - s_na),
+      real_blank_rate = r_bl,
+      syn_blank_rate  = s_bl,
+      abs_blank_diff  = abs(r_bl - s_bl),
+      stringsAsFactors = FALSE
+    )
+  })
+  tbl <- do.call(rbind, rows)
+  r_comp <- if (nrow(real)) mean(stats::complete.cases(real[vars])) else NA_real_
+  s_comp <- if (nrow(syn))  mean(stats::complete.cases(syn[vars]))  else NA_real_
+
+  na_cols <- vars[tbl$real_na_rate > 0 | tbl$syn_na_rate > 0]
+  na_cols <- na_cols[!is.na(na_cols)]
+  pattern_tvd <- if (!length(na_cols)) {
+    0
+  } else if (!nrow(real) || !nrow(syn)) {
+    NA_real_
+  } else {
+    if (length(na_cols) > 16L) {
+      rates <- pmax(tbl$real_na_rate, tbl$syn_na_rate, na.rm = TRUE)
+      names(rates) <- tbl$variable
+      na_cols <- names(sort(rates[na_cols], decreasing = TRUE))[seq_len(16L)]
+    }
+    pr <- do.call(paste0, lapply(na_cols, function(v) as.integer(is.na(real[[v]]))))
+    ps <- do.call(paste0, lapply(na_cols, function(v) as.integer(is.na(syn[[v]]))))
+    tv_distance(pr, ps)
+  }
+
+  list(
+    by_var              = tbl,
+    mean_abs_na_diff    = mean(tbl$abs_na_diff, na.rm = TRUE),
+    max_abs_na_diff     = if (any(is.finite(tbl$abs_na_diff))) max(tbl$abs_na_diff, na.rm = TRUE) else NA_real_,
+    mean_abs_blank_diff = mean(tbl$abs_blank_diff, na.rm = TRUE),
+    max_abs_blank_diff  = if (any(is.finite(tbl$abs_blank_diff))) max(tbl$abs_blank_diff, na.rm = TRUE) else NA_real_,
+    real_complete_rate  = r_comp,
+    syn_complete_rate   = s_comp,
+    pattern_tvd         = pattern_tvd
+  )
+}
+
 # --- public entry point ---------------------------------------------------
 
 #' Utility diagnostics comparing synthetic data to the real data
@@ -352,6 +407,7 @@ diagnose <- function(real, syn, vars = NULL, propensity = "logistic", ...) {
       correlation = correlation_diagnostics(real, syn, cols),
       association = association_diagnostics(real, syn, cols),
       pmse        = pmse_diagnostics(real, syn, cols, propensity),
+      missingness = missingness_diagnostics(real, syn, cols),
       vars        = cols,
       n_real      = nrow(real),
       n_syn       = nrow(syn),
@@ -405,6 +461,25 @@ print.flexsynth_diagnostics <- function(x, ...) {
       cat(sprintf("   expected: %.5f   ratio: %.2f (1 = indistinguishable)",
                   p$expected, p$ratio))
     cat("\n")
+  }
+
+  if (!is.null(x$missingness)) {
+    ms <- x$missingness
+    mt <- ms$by_var
+    has_any <- any(mt$real_na_rate > 0 | mt$syn_na_rate > 0 |
+                     mt$real_blank_rate > 0 | mt$syn_blank_rate > 0, na.rm = TRUE)
+    if (isTRUE(has_any)) {
+      cat("\nMissingness & blank-string fidelity:\n")
+      cat(sprintf("  complete cases: real %.1f%%   syn %.1f%%   pattern TVD: %.4f\n",
+                  100 * ms$real_complete_rate, 100 * ms$syn_complete_rate,
+                  ms$pattern_tvd))
+      cat(sprintf("  NA rate |diff|: mean %.4f   max %.4f\n",
+                  ms$mean_abs_na_diff, ms$max_abs_na_diff))
+      if (any(mt$real_blank_rate > 0 | mt$syn_blank_rate > 0, na.rm = TRUE)) {
+        cat(sprintf("  blank   |diff|: mean %.4f   max %.4f\n",
+                    ms$mean_abs_blank_diff, ms$max_abs_blank_diff))
+      }
+    }
   }
   invisible(x)
 }

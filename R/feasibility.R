@@ -62,7 +62,9 @@
   } else {
     calib$sigma
   }
-  cells <- as.numeric(bins)^order_d
+  nh <- privacy$na_handling %||% "clamp"
+  eff_bins <- if (identical(nh, "bin")) bins + 1L else bins
+  cells <- as.numeric(eff_bins)^order_d
   expected_snr <- (as.numeric(n_units) / cells) / sigma_cell
   n_min <- as.integer(ceiling(target_snr * cells * sigma_cell))
 
@@ -82,6 +84,8 @@
     domain = dom_mode,
     domain_frac = dom_frac,
     bins = bins,
+    na_handling = nh,
+    effective_bins = eff_bins,
     cap = cap,
     n_marginals = n_marg,
     order_d = order_d,
@@ -148,6 +152,154 @@
                       stringsAsFactors = FALSE))
   }
   do.call(rbind, rows)
+}
+
+.feas_scan_missingness <- function(df, cols, table_name = "data") {
+  n <- nrow(df)
+  flags <- list()
+  add_flag <- function(severity, issue, detail) {
+    flags[[length(flags) + 1L]] <<- data.frame(
+      table = table_name, severity = severity, issue = issue, detail = detail,
+      stringsAsFactors = FALSE
+    )
+  }
+
+  if (!length(cols) || !n) {
+    return(list(
+      summary = list(
+        table = table_name,
+        by_var = data.frame(variable = character(0), n_na = integer(0),
+                            na_rate = numeric(0), n_blank = integer(0),
+                            blank_rate = numeric(0), stringsAsFactors = FALSE),
+        n_complete = as.integer(n),
+        complete_case_rate = NA_real_,
+        min_pair_overlap = as.integer(n),
+        mar_vars = character(0),
+        mar_predictors = stats::setNames(numeric(0), character(0)),
+        has_any_na = FALSE,
+        has_any_blank = FALSE
+      ),
+      flags = data.frame(table = character(0), severity = character(0),
+                         issue = character(0), detail = character(0),
+                         stringsAsFactors = FALSE)
+    ))
+  }
+
+  rows <- lapply(cols, function(cn) {
+    v <- df[[cn]]
+    n_na <- as.integer(sum(is.na(v)))
+    n_bl <- if (is.character(v) || is.factor(v)) as.integer(sum(is_blank_string(v))) else 0L
+    data.frame(
+      variable   = cn,
+      n_na       = n_na,
+      na_rate    = n_na / n,
+      n_blank    = n_bl,
+      blank_rate = n_bl / n,
+      stringsAsFactors = FALSE
+    )
+  })
+  by_var <- do.call(rbind, rows)
+
+  has_any_na <- any(by_var$n_na > 0L)
+  has_any_blank <- any(by_var$n_blank > 0L)
+
+  if (has_any_blank) {
+    bl_cols <- by_var$variable[by_var$n_blank > 0L]
+    for (cn in bl_cols) {
+      rr <- by_var[by_var$variable == cn, , drop = FALSE]
+      add_flag("MARGINAL", "Blank/whitespace strings detected",
+               sprintf("Column '%s' has %d (%.1f%%) empty/whitespace string(s); pass blank_as_na = TRUE to treat as NA.",
+                       cn, rr$n_blank[1L], 100 * rr$blank_rate[1L]))
+    }
+  }
+
+  n_complete <- as.integer(sum(stats::complete.cases(df[cols])))
+  cc_rate <- n_complete / n
+  if (has_any_na && (n_complete < 30L || cc_rate < 0.25)) {
+    add_flag("MARGINAL", "Low complete-case count",
+             sprintf("Only %d/%d rows (%.1f%%) are complete across modelled columns.",
+                     n_complete, n, 100 * cc_rate))
+  }
+
+  na_cols <- by_var$variable[by_var$n_na > 0L]
+  min_ov <- as.integer(n)
+  sparse_pairs <- character(0)
+  if (length(na_cols) && length(cols) >= 2L) {
+    obs_mat <- lapply(cols, function(cn) !is.na(df[[cn]]))
+    names(obs_mat) <- cols
+    cand_other <- if (length(cols) > 40L) unique(c(na_cols, cols[seq_len(20L)])) else cols
+    seen <- new.env(parent = emptyenv())
+    for (a in na_cols) {
+      for (b in cand_other) {
+        if (identical(a, b)) next
+        key <- paste(sort(c(a, b)), collapse = "\r")
+        if (exists(key, envir = seen, inherits = FALSE)) next
+        assign(key, TRUE, envir = seen)
+        ov <- as.integer(sum(obs_mat[[a]] & obs_mat[[b]]))
+        if (ov < min_ov) min_ov <- ov
+        if (ov < 5L) sparse_pairs <- c(sparse_pairs, sprintf("%s & %s (%d)", a, b, ov))
+      }
+    }
+  }
+  if (length(sparse_pairs)) {
+    shown <- utils::head(sparse_pairs, 3L)
+    add_flag("MARGINAL", "Sparse/disjoint pairwise observation overlap",
+             sprintf("Column pair(s) with <5 jointly observed rows: %s.",
+                     paste(shown, collapse = ", ")))
+  }
+
+  mar_vars <- character(0)
+  mar_scores <- numeric(0)
+  if (length(na_cols) && length(cols) >= 2L) {
+    for (v in na_cols) {
+      rr <- by_var[by_var$variable == v, , drop = FALSE]
+      n_na_v <- rr$n_na[1L]
+      if (n_na_v < 5L || (n - n_na_v) < 5L) next
+      ind <- is.na(df[[v]])
+      ind_num <- as.numeric(ind)
+      ind_fac <- factor(ind)
+      best_a <- 0
+      for (u in setdiff(cols, v)) {
+        uv <- df[[u]]
+        sc <- if (is_ordered_continuous(uv)) {
+          un <- if (is_temporal(uv)) temporal_to_numeric(uv) else as.numeric(uv)
+          ok <- is.finite(un)
+          if (sum(ok) >= 10L && stats::sd(un[ok]) > 0 && stats::sd(ind_num[ok]) > 0) {
+            abs(suppressWarnings(stats::cor(ind_num[ok], un[ok])))
+          } else NA_real_
+        } else if (is.factor(uv) || is.character(uv) || is.logical(uv)) {
+          cramers_v(ind_fac, uv)
+        } else NA_real_
+        if (is.finite(sc) && sc > best_a) best_a <- sc
+      }
+      if (best_a >= 0.25) {
+        mar_vars <- c(mar_vars, v)
+        mar_scores <- c(mar_scores, best_a)
+      }
+    }
+    if (length(mar_vars)) names(mar_scores) <- mar_vars
+  }
+
+  flags_df <- if (length(flags)) do.call(rbind, flags) else {
+    data.frame(table = character(0), severity = character(0),
+               issue = character(0), detail = character(0),
+               stringsAsFactors = FALSE)
+  }
+
+  list(
+    summary = list(
+      table = table_name,
+      by_var = by_var,
+      n_complete = n_complete,
+      complete_case_rate = cc_rate,
+      min_pair_overlap = min_ov,
+      mar_vars = mar_vars,
+      mar_predictors = mar_scores,
+      has_any_na = has_any_na,
+      has_any_blank = has_any_blank
+    ),
+    flags = flags_df
+  )
 }
 
 .feas_scan_table_cols <- function(df, cols, table_name = "data") {
@@ -217,6 +369,8 @@
   }
 
   flags <- .feas_scan_table_cols(df, model_cols, table_name = table_name)
+  ms_res <- .feas_scan_missingness(df, model_cols, table_name = table_name)
+  if (nrow(ms_res$flags) > 0L) flags <- rbind(flags, ms_res$flags)
   v_parts <- character(0)
 
   n_min <- max(100L, as.integer(ceiling(min_unit_per_var * max(1L, n_vars))))
@@ -275,7 +429,8 @@
     n_multi_visit = n_multi,
     n_min_units = n_min,
     additional_real_units = max(0L, n_min - as.integer(n_units)),
-    flags = flags
+    flags = flags,
+    missingness_summary = ms_res$summary
   )
 }
 
@@ -427,6 +582,7 @@ check_feasibility <- function(data = NULL,
         edges = NULL,
         flags = flags,
         mitigations = mit,
+        missingness_summary = NULL,
         anti_upsampling_note = if (identical(dp_det$verdict, "FEASIBLE")) "" else anti_msg
       ),
       class = "flexsynth_feasibility"
@@ -439,6 +595,7 @@ check_feasibility <- function(data = NULL,
     t_names <- names(sch$tables)
     tbl_rows <- list()
     all_flags <- list()
+    ms_list <- list()
     dp_det <- NULL
 
     if (!is.null(privacy) && identical(sch$sibling_bridge, "sequential")) {
@@ -458,6 +615,16 @@ check_feasibility <- function(data = NULL,
       st_t <- stats::as.formula(paste("~", paste(pk_t, collapse = " / ")))
       res_t <- .feas_check_single_table(df_t, st_t, min_unit_per_var, min_multi_visit, table_name = tn)
       if (nrow(res_t$flags) > 0L) all_flags[[length(all_flags) + 1L]] <- res_t$flags
+      ms_list[[tn]] <- res_t$missingness_summary
+      if (!is.null(privacy) && identical(privacy$na_handling %||% "clamp", "clamp") &&
+          isTRUE(res_t$missingness_summary$has_any_na)) {
+        all_flags[[length(all_flags) + 1L]] <- data.frame(
+          table = tn, severity = "MARGINAL",
+          issue = "Track B DP na_handling = 'clamp' with NA values",
+          detail = "Real NAs will be clamped into lower/first bins; set na_handling = 'bin' to preserve missingness privately.",
+          stringsAsFactors = FALSE
+        )
+      }
       tbl_rows[[length(tbl_rows) + 1L]] <- data.frame(
         table = tn, role = role, n_rows = res_t$n_rows, n_units = res_t$n_units,
         n_vars = res_t$n_vars, n_min_units = res_t$n_min_units,
@@ -554,6 +721,7 @@ check_feasibility <- function(data = NULL,
         edges = edge_df,
         flags = flags_df,
         mitigations = mit,
+        missingness_summary = ms_list,
         anti_upsampling_note = if (identical(verdict, "FEASIBLE")) "" else anti_msg
       ),
       class = "flexsynth_feasibility"
@@ -582,7 +750,16 @@ check_feasibility <- function(data = NULL,
                        dp_det$expected_snr, target_snr),
       stringsAsFactors = FALSE
     ))
-    verdict <- .feas_worst_verdict(c(verdict, dp_det$verdict))
+    if (identical(privacy$na_handling %||% "clamp", "clamp") &&
+        isTRUE(res$missingness_summary$has_any_na)) {
+      flags_df <- rbind(flags_df, data.frame(
+        table = "data", severity = "MARGINAL",
+        issue = "Track B DP na_handling = 'clamp' with NA values",
+        detail = "Real NAs will be clamped into lower/first bins; set na_handling = 'bin' to preserve missingness privately.",
+        stringsAsFactors = FALSE
+      ))
+    }
+    verdict <- .feas_worst_verdict(c(verdict, dp_det$verdict, flags_df$severity))
     mit <- .feas_dp_mitigations(res$n_units, max(1L, res$n_vars), privacy, target_snr, res$is_longi)
   } else {
     mit <- .feas_tracka_mitigations(res$n_units, n_min_out, res$n_vars, res$is_longi)
@@ -609,6 +786,7 @@ check_feasibility <- function(data = NULL,
       edges = NULL,
       flags = flags_df,
       mitigations = mit,
+      missingness_summary = res$missingness_summary,
       anti_upsampling_note = if (identical(verdict, "FEASIBLE")) "" else anti_msg
     ),
     class = "flexsynth_feasibility"

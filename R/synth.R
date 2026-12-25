@@ -117,6 +117,9 @@ synth <- function(data,
   ## missingness is preserved and conditional on the other variables without
   ## cascading through predictors. Indicators are stripped from the output.
   orig_names <- names(data)
+  if (isTRUE(tuning$blank_as_na)) {
+    data <- normalise_blank_strings(data, synth_cols)
+  }
   tprep      <- temporal_prepare_table(data, synth_cols, tuning)
   data       <- tprep$data
   synth_cols <- tprep$synth_cols
@@ -154,7 +157,7 @@ synth <- function(data,
     syn <- synthesise_once(data, st, subj_cols, time_cols, fixed_cols,
                            methods, tuning, na_map, tprep = tprep,
                            mono_cols = mono_cols)
-    syn <- impose_missingness(syn, na_map)      # NA where indicator TRUE; drop it
+    syn <- impose_missingness(syn, na_map, mode = tuning$missingness %||% "preserve")
     syn <- temporal_restore_table(syn, tprep)
     syn[orig_names]                             # original columns / order
   }

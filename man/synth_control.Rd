@@ -16,7 +16,9 @@ synth_control(
   forest = list(),
   constraint_max_tries = 50L,
   temporal = temporal_control(),
-  parallel = FALSE
+  parallel = FALSE,
+  missingness = c("preserve", "impute"),
+  blank_as_na = FALSE
 )
 }
 \arguments{
@@ -69,6 +71,19 @@ integer sets an explicit worker count. Parallelism spreads the independent
 replicates over a cluster, so it only helps when \code{m > 1}. A parallel run is
 reproducible for a fixed (\code{seed}, worker count) via independent L'Ecuyer
 RNG streams, but its output differs from a serial run with the same seed.}
+
+\item{missingness}{How Track A synthesis handles \code{NA} values: \code{"preserve"}
+(default) synthesises a companion missingness indicator so real \code{NA} rates
+and missing-at-random associations are reproduced; \code{"impute"} fits each
+variable's value model on observed rows only and outputs the conditional
+synthetic draws without re-imposing \code{NA}s (100\%-missing columns remain
+\code{NA}).}
+
+\item{blank_as_na}{Logical; if \code{FALSE} (default), empty (\code{""}) and
+whitespace-only strings in character and factor columns are left untouched
+as ordinary categories (still reported by \code{\link[=check_feasibility]{check_feasibility()}} and
+\code{\link[=diagnose]{diagnose()}}). If \code{TRUE}, they are converted to typed \code{NA} (and blank
+factor levels dropped) before modelling.}
 }
 \value{
 An object of class \code{synth_control} (a validated list).

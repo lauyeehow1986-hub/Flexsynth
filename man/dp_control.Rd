@@ -28,7 +28,9 @@ dp_control(
   bins = 12L,
   bounds = NULL,
   domain = c("dp", "public", "data"),
-  domain_frac = 0.1
+  domain_frac = 0.1,
+  na_handling = "clamp",
+  blank_as_na = FALSE
 )
 }
 \arguments{
@@ -364,6 +366,22 @@ quantiles) and \code{character} category sets (DP set-union). The slice is share
 across those operations and composed with the marginal measurements, so the
 total spend is exactly (\eqn{\epsilon}, \eqn{\delta}). Ignored unless some
 numeric variable needs estimating or some \code{character} column needs discovering.}
+
+\item{na_handling}{How Track B DP encodes missing (\code{NA}) values: \code{"clamp"}
+(default, backward-compatible) clamps numeric/temporal \code{NA}s into the lower
+edge bin and categorical \code{NA}s into the first level (or \code{"(other)"} for
+DP-discovered character columns); \code{"bin"} appends a dedicated reserved \code{NA}
+cell to every column's domain so missingness rates and joint patterns are
+preserved under exact (\eqn{\epsilon}, \eqn{\delta}) accounting and decoded
+back to typed \code{NA}s; a character vector of column names reserves the \code{NA}
+cell for those named columns only.}
+
+\item{blank_as_na}{Logical; if \code{FALSE} (default), empty (\code{""}) and
+whitespace-only strings in character and factor columns are left untouched
+as ordinary categories. If \code{TRUE}, they are converted to typed \code{NA} (and
+blank factor levels dropped) prior to DP domain discovery and encoding so
+DP set-union does not spend category mass on blanks and \code{na_handling = "bin"}
+routes them into the reserved \code{NA} bin.}
 }
 \value{
 An object of class \code{dp_control} (a validated list).

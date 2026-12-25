@@ -44,6 +44,17 @@
 #'   replicates over a cluster, so it only helps when `m > 1`. A parallel run is
 #'   reproducible for a fixed (`seed`, worker count) via independent L'Ecuyer
 #'   RNG streams, but its output differs from a serial run with the same seed.
+#' @param missingness How Track A synthesis handles `NA` values: `"preserve"`
+#'   (default) synthesises a companion missingness indicator so real `NA` rates
+#'   and missing-at-random associations are reproduced; `"impute"` fits each
+#'   variable's value model on observed rows only and outputs the conditional
+#'   synthetic draws without re-imposing `NA`s (100%-missing columns remain
+#'   `NA`).
+#' @param blank_as_na Logical; if `FALSE` (default), empty (`""`) and
+#'   whitespace-only strings in character and factor columns are left untouched
+#'   as ordinary categories (still reported by [check_feasibility()] and
+#'   [diagnose()]). If `TRUE`, they are converted to typed `NA` (and blank
+#'   factor levels dropped) before modelling.
 #'
 #' @return An object of class `synth_control` (a validated list).
 #' @export
@@ -61,8 +72,11 @@ synth_control <- function(visit_sequence = NULL,
                           forest = list(),
                           constraint_max_tries = 50L,
                           temporal = temporal_control(),
-                          parallel = FALSE) {
+                          parallel = FALSE,
+                          missingness = c("preserve", "impute"),
+                          blank_as_na = FALSE) {
   count_model <- match.arg(count_model)
+  missingness <- match.arg(missingness)
   temporal <- normalise_temporal_control(temporal)
   if (!is.null(visit_sequence) && !is.character(visit_sequence)) {
     stop("`visit_sequence` must be NULL or a character vector.", call. = FALSE)
@@ -98,6 +112,9 @@ synth_control <- function(visit_sequence = NULL,
          call. = FALSE)
   }
   if (is.numeric(parallel)) parallel <- as.integer(parallel)
+  if (!is.logical(blank_as_na) || length(blank_as_na) != 1L || is.na(blank_as_na)) {
+    stop("`blank_as_na` must be a single TRUE/FALSE.", call. = FALSE)
+  }
 
   structure(
     list(
@@ -112,7 +129,9 @@ synth_control <- function(visit_sequence = NULL,
       forest = forest,
       constraint_max_tries = as.integer(constraint_max_tries),
       temporal = temporal,
-      parallel = parallel
+      parallel = parallel,
+      missingness = missingness,
+      blank_as_na = blank_as_na
     ),
     class = "synth_control"
   )
@@ -127,6 +146,8 @@ print.synth_control <- function(x, ...) {
   cat("  k                :", if (is.null(x$k)) "match input" else x$k, "\n")
   cat("  method           :", if (is.null(x$method)) "call-level" else fmt(x$method), "\n")
   cat("  smoothing        :", if (isTRUE(x$smoothing)) "all numeric" else fmt(x$smoothing), "\n")
+  cat("  missingness      :", x$missingness %||% "preserve", "\n")
+  cat("  blank_as_na      :", isTRUE(x$blank_as_na), "\n")
   cat("  predictor_matrix :", if (is.null(x$predictor_matrix)) "default" else "custom", "\n")
   cat("  cart params      :", length(x$cart), "\n")
   cat("  forest params    :", length(x$forest), "\n")

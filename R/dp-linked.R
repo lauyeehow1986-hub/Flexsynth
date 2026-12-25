@@ -319,6 +319,9 @@ synth_linked_dp <- function(tables, hierarchy, dp, tuning, m, seed) {
     if (identical(roles[[t]], "lookup")) next
     vt0 <- dp_table_vars(hierarchy, t, tables_prepped)
     dp_linked_domain_check(tables_prepped[[t]], vt0, dp, t)
+    if (isTRUE(dp$blank_as_na)) {
+      tables_prepped[[t]] <- normalise_blank_strings(tables_prepped[[t]], vt0)
+    }
   }
 
   # Cap the whole hierarchy top-down, then work on the capped tables.

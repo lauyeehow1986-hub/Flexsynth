@@ -355,6 +355,20 @@
 #'   across those operations and composed with the marginal measurements, so the
 #'   total spend is exactly (\eqn{\epsilon}, \eqn{\delta}). Ignored unless some
 #'   numeric variable needs estimating or some `character` column needs discovering.
+#' @param na_handling How Track B DP encodes missing (`NA`) values: `"clamp"`
+#'   (default, backward-compatible) clamps numeric/temporal `NA`s into the lower
+#'   edge bin and categorical `NA`s into the first level (or `"(other)"` for
+#'   DP-discovered character columns); `"bin"` appends a dedicated reserved `NA`
+#'   cell to every column's domain so missingness rates and joint patterns are
+#'   preserved under exact (\eqn{\epsilon}, \eqn{\delta}) accounting and decoded
+#'   back to typed `NA`s; a character vector of column names reserves the `NA`
+#'   cell for those named columns only.
+#' @param blank_as_na Logical; if `FALSE` (default), empty (`""`) and
+#'   whitespace-only strings in character and factor columns are left untouched
+#'   as ordinary categories. If `TRUE`, they are converted to typed `NA` (and
+#'   blank factor levels dropped) prior to DP domain discovery and encoding so
+#'   DP set-union does not spend category mass on blanks and `na_handling = "bin"`
+#'   routes them into the reserved `NA` bin.
 #'
 #' @return An object of class `dp_control` (a validated list).
 #' @export
@@ -384,7 +398,9 @@ dp_control <- function(epsilon,
                        bins = 12L,
                        bounds = NULL,
                        domain = c("dp", "public", "data"),
-                       domain_frac = 0.1) {
+                       domain_frac = 0.1,
+                       na_handling = "clamp",
+                       blank_as_na = FALSE) {
   unit <- match.arg(unit)
   mechanism <- match.arg(mechanism)
   dependence <- match.arg(dependence)
@@ -613,6 +629,16 @@ dp_control <- function(epsilon,
       is.na(domain_frac) || domain_frac <= 0 || domain_frac >= 1) {
     stop("`domain_frac` must be a single number in (0, 1).", call. = FALSE)
   }
+  if (!is.character(na_handling) || !length(na_handling) ||
+      anyNA(na_handling) || !all(nzchar(na_handling))) {
+    stop(paste0("`na_handling` must be \"clamp\", \"bin\", or a non-empty ",
+                "character vector of column names (no NA, no empty strings)."),
+         call. = FALSE)
+  }
+  if (length(na_handling) > 1L) na_handling <- unique(na_handling)
+  if (!is.logical(blank_as_na) || length(blank_as_na) != 1L || is.na(blank_as_na)) {
+    stop("`blank_as_na` must be a single TRUE or FALSE.", call. = FALSE)
+  }
 
   structure(
     list(
@@ -639,7 +665,9 @@ dp_control <- function(epsilon,
       bins = as.integer(bins),
       bounds = bounds,
       domain = domain,
-      domain_frac = domain_frac
+      domain_frac = domain_frac,
+      na_handling = na_handling,
+      blank_as_na = blank_as_na
     ),
     class = "dp_control"
   )
@@ -701,6 +729,9 @@ print.dp_control <- function(x, ...) {
   cat("  domain    :", x$domain,
       if (x$domain == "dp") paste0("(", signif(x$domain_frac, 3),
                                    " of budget for edges)") else "", "\n")
+  nh <- x$na_handling %||% "clamp"
+  cat("  na_handling:", if (length(nh) == 1L) nh else paste(nh, collapse = ", "), "\n")
+  cat("  blank_as_na:", isTRUE(x$blank_as_na), "\n")
   mrp <- x$max_rows_per_person
   cat("  max rows/person:",
       if (is.null(mrp)) "1 (auto)"

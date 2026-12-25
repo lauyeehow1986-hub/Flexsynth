@@ -75,13 +75,21 @@ It ships **two engines behind one interface**:
   / Reiter) across `m` synthetic datasets. `compare_estimates()` scores
   real-vs-synthetic analyses by confidence-interval overlap.
 - **Diagnostics & feasibility.** `check_feasibility()` (traffic-light
-  pre-flight sample-size, active-parent, multi-visit, and zero-data Track B DP
-  SNR advisor with anti-upsampling safeguards), `diagnose()` (marginal fit,
-  correlation-matrix difference, categorical association via Cramer's V,
-  propensity pMSE), `diagnose_relational()` (4-layer multi-table scorecard),
-  `diagnose_stepwise()`, `compare_orders()`, and `disclosure_risk()`
-  (replicated uniques, distance-to-closest-record, membership-inference AUC,
-  and TCAP attribute-disclosure via `target =`).
+  pre-flight sample-size, active-parent, multi-visit, missingness/blank-string,
+  complete-case/overlap, and zero-data Track B DP SNR advisor with
+  anti-upsampling safeguards), `diagnose()` (marginal fit, correlation-matrix
+  difference, categorical association via Cramer's V, propensity pMSE, and
+  `missingness` NA/blank/pattern-TVD fidelity), `diagnose_relational()`
+  (4-layer multi-table scorecard), `diagnose_stepwise()`, `compare_orders()`,
+  and `disclosure_risk()` (replicated uniques, distance-to-closest-record,
+  membership-inference AUC, and TCAP attribute-disclosure via `target =`).
+- **Missing values & blank strings.** Track A defaults to
+  `missingness = "preserve"` (companion indicator + observed-only value model)
+  with opt-in `"impute"` (conditional draws, keeping 100%-`NA` columns `NA`).
+  Track B defaults to `na_handling = "clamp"` with opt-in `na_handling = "bin"`
+  (or a column-name vector) to reserve a dedicated DP-accounted `NA` cell
+  decoded back to typed `NA`s. Blank/whitespace strings stay untouched unless
+  `blank_as_na = TRUE` is explicitly set in `synth_control()` / `dp_control()`.
 - **Performance.** Optional `data.table` fast-path and parallel replicates
   (`synth_control(parallel = TRUE)`) with reproducible L'Ecuyer streams.
 

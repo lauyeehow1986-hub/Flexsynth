@@ -117,10 +117,21 @@ dp_classify_columns <- function(cdata, vars, dp, table = NULL,
   )
 }
 
+# Helper: does column `col` get a reserved NA bin under `dp$na_handling`?
+dp_col_uses_na_bin <- function(dp, col) {
+  nh <- dp$na_handling
+  if (is.null(nh) || identical(nh, "clamp")) return(FALSE)
+  if (identical(nh, "bin")) return(TRUE)
+  is.character(nh) && col %in% nh
+}
+
 # Build the domain object for one column. `levels` supplies a DP-discovered
 # category set for a character column (from dp_discover_categories); an "(other)"
-# catch-all cell is appended so undiscovered categories have a home.
-dp_domain_column <- function(v, nbin, bound = NULL, levels = NULL) {
+# catch-all cell is appended so undiscovered categories have a home. When
+# `na_bin = TRUE`, a reserved `na_cell = n_obs + 1L` is appended so missing
+# values are modelled privately and decoded back to typed NAs.
+dp_domain_column <- function(v, nbin, bound = NULL, levels = NULL,
+                             na_bin = FALSE) {
   if (is_temporal(v)) {
     spec <- temporal_spec(v)
     num  <- temporal_to_numeric(v)
@@ -138,8 +149,11 @@ dp_domain_column <- function(v, nbin, bound = NULL, levels = NULL) {
     } else {
       edges <- seq(lo, hi, length.out = nbin + 1L)
     }
+    n_obs <- length(edges) - 1L
+    na_cell <- if (isTRUE(na_bin)) n_obs + 1L else NULL
     list(kind = "temporal", spec = spec, lo = lo, hi = hi,
-         edges = edges, nbin = length(edges) - 1L, derived = derived)
+         edges = edges, n_obs = n_obs, na_cell = na_cell,
+         nbin = n_obs + as.integer(isTRUE(na_bin)), derived = derived)
   } else if (is.numeric(v) && !is.object(v)) {
     vf <- v[!is.na(v)]
     is_int <- is.integer(v) || (length(vf) > 0L &&
@@ -158,24 +172,39 @@ dp_domain_column <- function(v, nbin, bound = NULL, levels = NULL) {
     } else {
       edges <- seq(lo, hi, length.out = nbin + 1L)
     }
+    n_obs <- length(edges) - 1L
+    na_cell <- if (isTRUE(na_bin)) n_obs + 1L else NULL
     list(kind = "numeric", is_integer = is_int, lo = lo, hi = hi,
-         edges = edges, nbin = length(edges) - 1L, derived = derived)
+         edges = edges, n_obs = n_obs, na_cell = na_cell,
+         nbin = n_obs + as.integer(isTRUE(na_bin)), derived = derived)
   } else if (is.factor(v)) {
     lv <- levels(v)
+    n_obs <- length(lv)
+    na_cell <- if (isTRUE(na_bin)) n_obs + 1L else NULL
     list(kind = "factor", levels = lv, ordered = is.ordered(v),
-         nbin = length(lv), derived = FALSE)
+         n_obs = n_obs, na_cell = na_cell,
+         nbin = n_obs + as.integer(isTRUE(na_bin)), derived = FALSE)
   } else if (is.logical(v)) {
-    list(kind = "logical", levels = c("FALSE", "TRUE"), nbin = 2L,
-         derived = FALSE)
+    n_obs <- 2L
+    na_cell <- if (isTRUE(na_bin)) 3L else NULL
+    list(kind = "logical", levels = c("FALSE", "TRUE"),
+         n_obs = n_obs, na_cell = na_cell,
+         nbin = n_obs + as.integer(isTRUE(na_bin)), derived = FALSE)
   } else if (!is.null(levels)) {
     # DP-discovered character domain: the private level set plus an "(other)"
     # catch-all for undiscovered categories. Public (accounted), so not derived.
     lv <- c(as.character(levels), "(other)")
-    list(kind = "character", levels = lv, nbin = length(lv), derived = FALSE,
-         other_cell = length(lv))
+    n_obs <- length(lv)
+    na_cell <- if (isTRUE(na_bin)) n_obs + 1L else NULL
+    list(kind = "character", levels = lv, n_obs = n_obs, na_cell = na_cell,
+         nbin = n_obs + as.integer(isTRUE(na_bin)), derived = FALSE,
+         other_cell = n_obs)
   } else {
-    lv <- sort(unique(as.character(v)))
-    list(kind = "character", levels = lv, nbin = length(lv), derived = TRUE)
+    lv <- sort(unique(as.character(v[!is.na(v)])))
+    n_obs <- length(lv)
+    na_cell <- if (isTRUE(na_bin)) n_obs + 1L else NULL
+    list(kind = "character", levels = lv, n_obs = n_obs, na_cell = na_cell,
+         nbin = n_obs + as.integer(isTRUE(na_bin)), derived = TRUE)
   }
 }
 
@@ -250,7 +279,8 @@ dp_build_domain <- function(data, vars, dp, est_bounds = NULL, est_levels = NULL
   for (v in vars) {
     bound <- dp$bounds[[v]]
     if (is.null(bound)) bound <- est_bounds[[v]]
-    dom[[v]] <- dp_domain_column(data[[v]], dp$bins, bound, est_levels[[v]])
+    dom[[v]] <- dp_domain_column(data[[v]], dp$bins, bound, est_levels[[v]],
+                                 na_bin = dp_col_uses_na_bin(dp, v))
   }
   derived <- vapply(dom, function(d) isTRUE(d$derived), logical(1))
   if (any(derived)) {
@@ -264,57 +294,100 @@ dp_build_domain <- function(data, vars, dp, est_bounds = NULL, est_levels = NULL
   dom
 }
 
-# Encode a column's values to integer cell indices in 1..nbin (clamped).
+# Encode a column's values to integer cell indices in 1..nbin (clamped, or
+# routed to `col_dom$na_cell` when a reserved NA bin is active).
 dp_encode <- function(col_dom, v) {
+  n_obs <- col_dom$n_obs %||% col_dom$nbin
+  has_na_bin <- !is.null(col_dom$na_cell)
   if (col_dom$kind %in% c("numeric", "temporal")) {
     x <- if (col_dom$kind == "temporal") temporal_to_numeric(v) else as.numeric(v)
-    x[is.na(x)] <- col_dom$lo
-    x <- pmin(pmax(x, col_dom$lo), col_dom$hi)
-    code <- findInterval(x, col_dom$edges, rightmost.closed = TRUE,
+    is_na_in <- is.na(x)
+    x_fill <- x
+    x_fill[is_na_in] <- col_dom$lo
+    x_fill <- pmin(pmax(x_fill, col_dom$lo), col_dom$hi)
+    code <- findInterval(x_fill, col_dom$edges, rightmost.closed = TRUE,
                          all.inside = TRUE)
-    as.integer(pmin(pmax(code, 1L), col_dom$nbin))
+    code <- as.integer(pmin(pmax(code, 1L), n_obs))
+    if (has_na_bin && any(is_na_in)) code[is_na_in] <- as.integer(col_dom$na_cell)
+    code
   } else {
+    is_na_in <- is.na(v)
     key <- if (col_dom$kind == "logical") as.character(as.logical(v))
            else as.character(v)
     code <- match(key, col_dom$levels)
-    # Unseen / NA -> the "(other)" catch-all for a DP-discovered character domain,
-    # else the first cell (public factor / logical / legacy character).
+    # Non-NA unseen -> "(other)" catch-all for DP-discovered character domains,
+    # else cell 1L (when n_obs >= 1L).
     unseen <- if (!is.null(col_dom$other_cell)) col_dom$other_cell else 1L
     code[is.na(code)] <- unseen
+    if (has_na_bin && any(is_na_in)) code[is_na_in] <- as.integer(col_dom$na_cell)
     as.integer(code)
   }
 }
 
 # Decode integer cell indices back to typed values. Numeric cells draw a value
-# uniformly within the bin (rounded for integer columns).
+# uniformly within the bin (rounded for integer columns). Reserved NA cells
+# decode back to typed NA values.
 dp_decode <- function(col_dom, codes) {
   n <- length(codes)
+  has_na_bin <- !is.null(col_dom$na_cell)
+  is_na <- if (has_na_bin) !is.na(codes) & codes == col_dom$na_cell else logical(n)
+  safe_codes <- if (has_na_bin && any(is_na)) {
+    sc <- codes
+    sc[is_na] <- 1L
+    sc
+  } else {
+    codes
+  }
+
   if (col_dom$kind == "temporal") {
-    lo <- col_dom$edges[codes]
-    hi <- col_dom$edges[codes + 1L]
-    val <- stats::runif(n, lo, hi)
-    val <- snap_to_quantum(val, col_dom$spec$quantum)
-    val <- pmin(pmax(val, col_dom$lo), col_dom$hi)
+    val <- rep(NA_real_, n)
+    obs <- !is_na
+    if (any(obs)) {
+      sc_obs <- safe_codes[obs]
+      lo <- col_dom$edges[sc_obs]
+      hi <- col_dom$edges[sc_obs + 1L]
+      v_obs <- stats::runif(length(sc_obs), lo, hi)
+      v_obs <- snap_to_quantum(v_obs, col_dom$spec$quantum)
+      val[obs] <- pmin(pmax(v_obs, col_dom$lo), col_dom$hi)
+    }
     temporal_from_numeric(val, col_dom$spec, snap = FALSE)
   } else if (col_dom$kind == "numeric") {
-    lo <- col_dom$edges[codes]
-    hi <- col_dom$edges[codes + 1L]
-    val <- stats::runif(n, lo, hi)
-    if (col_dom$is_integer) {
-      val <- round(val)
-      val <- pmin(pmax(val, round(col_dom$lo)), round(col_dom$hi))
-      if (is.finite(col_dom$lo) && is.finite(col_dom$hi) &&
-          col_dom$lo >= -.Machine$integer.max && col_dom$hi <= .Machine$integer.max) {
-        storage.mode(val) <- "integer"
+    val <- rep(NA_real_, n)
+    obs <- !is_na
+    if (any(obs)) {
+      sc_obs <- safe_codes[obs]
+      lo <- col_dom$edges[sc_obs]
+      hi <- col_dom$edges[sc_obs + 1L]
+      v_obs <- stats::runif(length(sc_obs), lo, hi)
+      if (col_dom$is_integer) {
+        v_obs <- round(v_obs)
+        v_obs <- pmin(pmax(v_obs, round(col_dom$lo)), round(col_dom$hi))
       }
+      val[obs] <- v_obs
+    }
+    if (col_dom$is_integer &&
+        is.finite(col_dom$lo) && is.finite(col_dom$hi) &&
+        col_dom$lo >= -.Machine$integer.max && col_dom$hi <= .Machine$integer.max) {
+      storage.mode(val) <- "integer"
     }
     val
   } else if (col_dom$kind == "logical") {
-    col_dom$levels[codes] == "TRUE"
+    out <- col_dom$levels[safe_codes] == "TRUE"
+    if (has_na_bin && any(is_na)) out[is_na] <- NA
+    out
   } else if (col_dom$kind == "factor") {
-    factor(col_dom$levels[codes], levels = col_dom$levels,
-           ordered = isTRUE(col_dom$ordered))
+    if (!length(col_dom$levels)) {
+      return(factor(rep(NA_character_, n), levels = character(0),
+                    ordered = isTRUE(col_dom$ordered)))
+    }
+    out <- factor(col_dom$levels[safe_codes], levels = col_dom$levels,
+                  ordered = isTRUE(col_dom$ordered))
+    if (has_na_bin && any(is_na)) out[is_na] <- NA
+    out
   } else {
-    col_dom$levels[codes]
+    if (!length(col_dom$levels)) return(rep(NA_character_, n))
+    out <- col_dom$levels[safe_codes]
+    if (has_na_bin && any(is_na)) out[is_na] <- NA_character_
+    out
   }
 }

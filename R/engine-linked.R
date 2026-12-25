@@ -282,6 +282,9 @@ synth_root_table <- function(data, st, method, control, drop_helpers = TRUE) {
   if (!is.null(vs)) {
     synth_cols <- c(intersect(vs, synth_cols), setdiff(synth_cols, vs))
   }
+  if (isTRUE(control$blank_as_na)) {
+    data <- normalise_blank_strings(data, synth_cols)
+  }
   tprep      <- temporal_prepare_table(data, synth_cols, control)
   data       <- tprep$data
   synth_cols <- tprep$synth_cols
@@ -310,7 +313,7 @@ synth_root_table <- function(data, st, method, control, drop_helpers = TRUE) {
   syn <- synthesise_once(data, st, subj_cols, time_cols, fixed_cols, methods,
                          ctrl_loc, na_map = na_map, tprep = tprep,
                          mono_cols = mono_cols)
-  syn <- impose_missingness(syn, na_map)
+  syn <- impose_missingness(syn, na_map, mode = control$missingness %||% "preserve")
   syn <- temporal_restore_table(syn, tprep)
   if (drop_helpers) syn[orig_names] else syn
 }
@@ -395,6 +398,9 @@ synth_child_table <- function(tname, child_real, parent_real, parent_syn,
   non_var_keys <- unique(c(keys_child, fk_cols, dia_fk_cols, sec_fk_cols))
   child_vars <- setdiff(names(child_real), non_var_keys)
 
+  if (isTRUE(control$blank_as_na)) {
+    child_real <- normalise_blank_strings(child_real, child_vars)
+  }
   tprep <- temporal_prepare_table(child_real, child_vars, control,
                                   parent_real = parent_real, pidx = pidx)
   train <- tprep$data
@@ -545,7 +551,7 @@ synth_child_table <- function(tname, child_real, parent_real, parent_syn,
                          time_fixed = time_fx,
                          methods, ctrl_loc, na_map = na_map, tprep = tprep,
                          mono_cols = mono_cols)
-    skel <- impose_missingness(skel, na_map)
+    skel <- impose_missingness(skel, na_map, mode = control$missingness %||% "preserve")
     skel <- temporal_restore_table(skel, tprep, parent_syn = parent_syn,
                                    rep_rows = rep_rows)
   }

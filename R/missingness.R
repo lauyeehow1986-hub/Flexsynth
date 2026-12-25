@@ -64,13 +64,64 @@ fit_rows <- function(train, v, na_map) {
   if (length(obs)) obs else seq_len(nrow(train))    # guard: no observed rows
 }
 
-# Impose the synthesised missingness on `syn`: set each value column to NA where
-# its indicator says "TRUE", then drop the indicator columns.
-impose_missingness <- function(syn, na_map) {
+# Byte-safe detector for empty ("") or ASCII-whitespace-only strings in plain
+# character vectors and factors (both unordered and ordered). Returns a logical
+# vector of length(x); real NAs return FALSE so blanks and NAs stay distinct.
+is_blank_string <- function(x) {
+  if (!length(x)) return(logical(0))
+  if (is.factor(x)) {
+    lv <- levels(x)
+    bl_lv <- grepl("^[[:space:]]*$", lv, useBytes = TRUE)
+    if (!any(bl_lv)) return(logical(length(x)))
+    return(!is.na(x) & bl_lv[as.integer(x)])
+  }
+  if (is.character(x) && !is.object(x)) {
+    return(!is.na(x) & grepl("^[[:space:]]*$", x, useBytes = TRUE))
+  }
+  logical(length(x))
+}
+
+# Convert empty / whitespace-only strings in `cols` to typed NA (character ->
+# NA_character_, factor/ordered -> NA with blank levels removed). Opt-in only;
+# never called unless blank_as_na = TRUE.
+normalise_blank_strings <- function(data, cols = names(data)) {
+  if (!length(cols) || !nrow(data)) return(data)
+  cols <- intersect(cols, names(data))
+  for (v in cols) {
+    col <- data[[v]]
+    if (is.factor(col)) {
+      lv <- levels(col)
+      bl_lv <- grepl("^[[:space:]]*$", lv, useBytes = TRUE)
+      if (any(bl_lv)) {
+        is_bl <- !is.na(col) & bl_lv[as.integer(col)]
+        col[is_bl] <- NA
+        keep_lv <- lv[!bl_lv]
+        data[[v]] <- factor(as.character(col), levels = keep_lv,
+                            ordered = is.ordered(col))
+      }
+    } else if (is.character(col) && !is.object(col)) {
+      is_bl <- !is.na(col) & grepl("^[[:space:]]*$", col, useBytes = TRUE)
+      if (any(is_bl)) {
+        col[is_bl] <- NA_character_
+        data[[v]] <- col
+      }
+    }
+  }
+  data
+}
+
+# Impose the synthesised missingness on `syn`: when mode == "preserve" (default),
+# set each value column to NA where its indicator says "TRUE"; when
+# mode == "impute", retain the observed-conditional synthetic value instead.
+# Always drops the indicator columns.
+impose_missingness <- function(syn, na_map, mode = "preserve") {
+  preserve <- !identical(mode, "impute")
   for (v in names(na_map)) {
     ind  <- na_map[[v]]$ind
-    miss <- !is.na(syn[[ind]]) & syn[[ind]] == "TRUE"
-    syn[[v]][miss] <- NA
+    if (preserve) {
+      miss <- !is.na(syn[[ind]]) & syn[[ind]] == "TRUE"
+      syn[[v]][miss] <- NA
+    }
     syn[[ind]] <- NULL
   }
   syn

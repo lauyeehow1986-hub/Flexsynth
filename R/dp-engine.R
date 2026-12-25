@@ -274,6 +274,9 @@ synth_dp <- function(data, st, structure, dp, tuning, m, seed) {
 
   # Enforce domain contract on raw columns before row subsetting can strip custom S3 classes.
   dp_classify_columns(data, vars, dp, allow_char_setunion = TRUE)
+  if (isTRUE(dp$blank_as_na)) {
+    data <- normalise_blank_strings(data, vars)
+  }
 
   cap <- dp_scalar_cap(dp)
   if (dp$unit == "row") cap <- 1L

@@ -234,7 +234,13 @@ cart_fit <- function(y, xtrain, control, bootstrap = isTRUE(control$proper)) {
   df <- data.frame(.y = resp_fit, xtrain, check.names = FALSE)
   fit <- rpart::rpart(.y ~ ., data = df, method = method,
                       control = do.call(rpart::rpart.control, ctrl_args))
-  list(fit = fit, y = yy, tr_leaf = train_leaves(fit), xref = xtrain)
+  tr_leaf <- train_leaves(fit)
+  y_used  <- if (length(tr_leaf) != length(yy) && !is.null(fit$na.action)) {
+    yy[-as.integer(fit$na.action)]
+  } else {
+    yy
+  }
+  list(fit = fit, y = y_used, tr_leaf = tr_leaf, xref = xtrain)
 }
 
 # Draw synthetic values for new rows from a model returned by cart_fit().
