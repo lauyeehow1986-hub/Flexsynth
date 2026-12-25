@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">flexsynth</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.9</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.6.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -46,9 +46,30 @@
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Changelog</h1>
-      <small>Source: <a href="https://github.com/lauyeehow1986-hub/Flexsynth/blob/v0.5.9/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
+      <small>Source: <a href="https://github.com/lauyeehow1986-hub/Flexsynth/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.6.0" id="flexsynth-060">flexsynth 0.6.0<a class="anchor" aria-label="anchor" href="#flexsynth-060"></a></h2>
+<div class="section level3">
+<h3 id="new-features-0-6-0">New features<a class="anchor" aria-label="anchor" href="#new-features-0-6-0"></a></h3>
+<ul><li>
+<strong>Explicit blank-string handling (<code>blank_as_na = FALSE</code> default):</strong> Added byte-safe internal helpers <code>is_blank_string()</code> and <code>normalise_blank_strings()</code> (<code>R/missingness.R</code>, <code>useBytes = TRUE</code> for malformed UTF-8 safety). Empty (<code>""</code>) and whitespace-only strings are never silently mutated by default; they are always reported by <code><a href="../reference/check_feasibility.html">check_feasibility()</a></code> and <code>diagnose()$missingness</code>. Setting <code>blank_as_na = TRUE</code> in <code><a href="../reference/synth_control.html">synth_control()</a></code> or <code><a href="../reference/dp_control.html">dp_control()</a></code> converts blank strings in plain character and factor (unordered/ordered) columns to typed <code>NA</code> (dropping blank factor levels) prior to modelling / DP domain discovery, without touching immutable <code>"lookup"</code> tables.</li>
+<li>
+<strong>Track B DP reserved <code>NA</code> bin (<code>dp_control(na_handling = ...)</code>):</strong> Added <code>na_handling = "clamp"</code> (default, backward-compatible), <code>"bin"</code>, or a character vector of column names (plus <code>blank_as_na = FALSE</code>) across flat (<code>laplace</code>/<code>gaussian</code>, <code>tree</code>/<code>independent</code>, <code>adaptive</code>/<code>aim</code>), longitudinal (<code>~ id / visit</code>), and linked DP (<code><a href="../reference/synth_linked.html">synth_linked()</a></code>). Reserving <code>na_cell = n_obs + 1L</code> in <code>dp_domain_column()</code>, <code>dp_encode()</code>, and <code>dp_decode()</code> prevents <code>NA</code>s from spiking at <code>lo</code> or level <code>1L</code>, preserves <code>other_cell</code> for non-<code>NA</code> unseen strings under DP set-union, keeps fail-closed <code>domain = "public"</code> guards intact, and decodes back to typed <code>NA</code>s under exact <code>(epsilon, delta)</code> accounting.</li>
+<li>
+<strong>Track A missingness mode (<code>synth_control(missingness = ...)</code>):</strong> Added <code>missingness = c("preserve", "impute")</code> (plus <code>blank_as_na = FALSE</code>) wired through flat, longitudinal, and linked Track A synthesis. <code>"preserve"</code> retains companion-indicator missingness reproduction; <code>"impute"</code> draws conditional values fitted on observed rows only while keeping 100%-<code>NA</code> columns <code>NA</code>.</li>
+<li>
+<strong>Single-table missingness diagnostics (<code>diagnose()$missingness</code>):</strong> Added <code>missingness_diagnostics()</code> reporting <code>by_var</code> (<code>real_na_rate</code>, <code>syn_na_rate</code>, <code>abs_na_diff</code>, <code>real_blank_rate</code>, <code>syn_blank_rate</code>, <code>abs_blank_diff</code>), <code>mean_abs_na_diff</code>, <code>max_abs_na_diff</code>, <code>mean_abs_blank_diff</code>, <code>max_abs_blank_diff</code>, <code>real_complete_rate</code>, <code>syn_complete_rate</code>, and <code>pattern_tvd</code>, with a compact <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> summary when <code>NA</code>s or blanks are present.</li>
+<li>
+<strong>Feasibility missingness &amp; DP <code>NA</code>-bin checks (<code><a href="../reference/check_feasibility.html">check_feasibility()</a></code>):</strong> Added <code>$missingness_summary</code> (per-column <code>NA</code>/blank counts &amp; rates, complete-case count/rate, minimum pairwise overlap, and MAR-predictiveness hints at association <code>&gt;= 0.25</code>), blank-string / low complete-case / sparse pairwise-overlap flags, Track B <code>na_handling = "clamp"</code> warning when real <code>NA</code>s are present, and <code>effective_bins = bins + 1L</code> in <code>.feas_dp_metrics()</code> when <code>na_handling == "bin"</code>.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="bug-fixes-0-6-0">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-0-6-0"></a></h3>
+<ul><li>
+<strong><code>cart_fit()</code> (<code>R/engine-cart.R</code>):</strong> Aligned the stored training target vector <code>y</code> with <code>train_leaves(fit)</code> via <code>fit$na.action</code> when <code><a href="https://rdrr.io/pkg/rpart/man/rpart.html" class="external-link">rpart::rpart()</a></code> drops rows with missing target or all-missing predictors, eliminating <code>data length is not a multiple of split variable</code> warnings inside <code>draw_from_leaves()</code>.</li>
+</ul></div>
+</div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.5.9" id="flexsynth-059">flexsynth 0.5.9<a class="anchor" aria-label="anchor" href="#flexsynth-059"></a></h2>
 <div class="section level3">

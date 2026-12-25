@@ -1,5 +1,68 @@
 # Changelog
 
+## flexsynth 0.6.0
+
+### New features
+
+- **Explicit blank-string handling (`blank_as_na = FALSE` default):**
+  Added byte-safe internal helpers `is_blank_string()` and
+  `normalise_blank_strings()` (`R/missingness.R`, `useBytes = TRUE` for
+  malformed UTF-8 safety). Empty (`""`) and whitespace-only strings are
+  never silently mutated by default; they are always reported by
+  [`check_feasibility()`](https://lauyeehow1986-hub.github.io/Flexsynth/reference/check_feasibility.md)
+  and `diagnose()$missingness`. Setting `blank_as_na = TRUE` in
+  [`synth_control()`](https://lauyeehow1986-hub.github.io/Flexsynth/reference/synth_control.md)
+  or
+  [`dp_control()`](https://lauyeehow1986-hub.github.io/Flexsynth/reference/dp_control.md)
+  converts blank strings in plain character and factor
+  (unordered/ordered) columns to typed `NA` (dropping blank factor
+  levels) prior to modelling / DP domain discovery, without touching
+  immutable `"lookup"` tables.
+- **Track B DP reserved `NA` bin (`dp_control(na_handling = ...)`):**
+  Added `na_handling = "clamp"` (default, backward-compatible), `"bin"`,
+  or a character vector of column names (plus `blank_as_na = FALSE`)
+  across flat (`laplace`/`gaussian`, `tree`/`independent`,
+  `adaptive`/`aim`), longitudinal (`~ id / visit`), and linked DP
+  ([`synth_linked()`](https://lauyeehow1986-hub.github.io/Flexsynth/reference/synth_linked.md)).
+  Reserving `na_cell = n_obs + 1L` in `dp_domain_column()`,
+  `dp_encode()`, and `dp_decode()` prevents `NA`s from spiking at `lo`
+  or level `1L`, preserves `other_cell` for non-`NA` unseen strings
+  under DP set-union, keeps fail-closed `domain = "public"` guards
+  intact, and decodes back to typed `NA`s under exact `(epsilon, delta)`
+  accounting.
+- **Track A missingness mode (`synth_control(missingness = ...)`):**
+  Added `missingness = c("preserve", "impute")` (plus
+  `blank_as_na = FALSE`) wired through flat, longitudinal, and linked
+  Track A synthesis. `"preserve"` retains companion-indicator
+  missingness reproduction; `"impute"` draws conditional values fitted
+  on observed rows only while keeping 100%-`NA` columns `NA`.
+- **Single-table missingness diagnostics (`diagnose()$missingness`):**
+  Added `missingness_diagnostics()` reporting `by_var` (`real_na_rate`,
+  `syn_na_rate`, `abs_na_diff`, `real_blank_rate`, `syn_blank_rate`,
+  `abs_blank_diff`), `mean_abs_na_diff`, `max_abs_na_diff`,
+  `mean_abs_blank_diff`, `max_abs_blank_diff`, `real_complete_rate`,
+  `syn_complete_rate`, and `pattern_tvd`, with a compact
+  [`print()`](https://rdrr.io/r/base/print.html) summary when `NA`s or
+  blanks are present.
+- **Feasibility missingness & DP `NA`-bin checks
+  ([`check_feasibility()`](https://lauyeehow1986-hub.github.io/Flexsynth/reference/check_feasibility.md)):**
+  Added `$missingness_summary` (per-column `NA`/blank counts & rates,
+  complete-case count/rate, minimum pairwise overlap, and
+  MAR-predictiveness hints at association `>= 0.25`), blank-string / low
+  complete-case / sparse pairwise-overlap flags, Track B
+  `na_handling = "clamp"` warning when real `NA`s are present, and
+  `effective_bins = bins + 1L` in `.feas_dp_metrics()` when
+  `na_handling == "bin"`.
+
+### Bug fixes
+
+- **`cart_fit()` (`R/engine-cart.R`):** Aligned the stored training
+  target vector `y` with `train_leaves(fit)` via `fit$na.action` when
+  [`rpart::rpart()`](https://rdrr.io/pkg/rpart/man/rpart.html) drops
+  rows with missing target or all-missing predictors, eliminating
+  `data length is not a multiple of split variable` warnings inside
+  `draw_from_leaves()`.
+
 ## flexsynth 0.5.9
 
 ### Documentation

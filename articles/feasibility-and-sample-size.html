@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">flexsynth</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.9</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.6.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -76,7 +76,7 @@ authors</h4>
             
             <h4 data-toc-skip class="date">2026-12-25</h4>
       
-      <small class="dont-index">Source: <a href="https://github.com/lauyeehow1986-hub/Flexsynth/blob/v0.5.9/vignettes/feasibility-and-sample-size.Rmd" class="external-link"><code>vignettes/feasibility-and-sample-size.Rmd</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/lauyeehow1986-hub/Flexsynth/blob/main/vignettes/feasibility-and-sample-size.Rmd" class="external-link"><code>vignettes/feasibility-and-sample-size.Rmd</code></a></small>
       <div class="d-none name"><code>feasibility-and-sample-size.Rmd</code></div>
     </div>
 
@@ -543,6 +543,67 @@ synthesis -&gt; utility &amp; risk evaluation</strong>:</p>
 <span><span class="co">## Membership inference: not run (supply `holdout` of non-training records).</span></span>
 <span><span class="co">## </span></span>
 <span><span class="co">## Attribute disclosure: not run (supply `target` = a sensitive column).</span></span></code></pre>
+</div>
+<div class="section level2">
+<h2 id="missingness-and-blank-strings-v0-6-0">Missingness and blank strings (<code>v0.6.0</code>)<a class="anchor" aria-label="anchor" href="#missingness-and-blank-strings-v0-6-0"></a>
+</h2>
+<p>Empty (<code>""</code>) and whitespace-only strings are
+<strong>never</strong> silently converted to <code>NA</code> by default
+(<code>blank_as_na = FALSE</code>). Instead,
+<code><a href="../reference/check_feasibility.html">check_feasibility()</a></code> flags them alongside complete-case
+counts, sparse pairwise overlap, and MAR predictiveness, while
+<code>diagnose()$missingness</code> reports per-variable <code>NA</code>
+and blank rates plus <code>pattern_tvd</code>.</p>
+<div class="sourceCode" id="cb28"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">df_miss</span> <span class="op">&lt;-</span> <span class="va">df_large</span></span>
+<span><span class="va">df_miss</span><span class="op">$</span><span class="va">sbp</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/sample.html" class="external-link">sample.int</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">df_miss</span><span class="op">)</span>, <span class="fl">40</span><span class="op">)</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="cn">NA_real_</span></span>
+<span><span class="va">df_miss</span><span class="op">$</span><span class="va">note</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/sample.html" class="external-link">sample</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"ok"</span>, <span class="st">"flag"</span>, <span class="st">""</span>, <span class="st">"  "</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">df_miss</span><span class="op">)</span>,</span>
+<span>                       replace <span class="op">=</span> <span class="cn">TRUE</span>, prob <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.45</span>, <span class="fl">0.30</span>, <span class="fl">0.15</span>, <span class="fl">0.10</span><span class="op">)</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># Default: blanks stay intact and are explicitly flagged</span></span>
+<span><span class="va">f_miss</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/check_feasibility.html">check_feasibility</a></span><span class="op">(</span><span class="va">df_miss</span>, <span class="op">~</span> <span class="va">id</span><span class="op">)</span></span>
+<span><span class="va">f_miss</span><span class="op">$</span><span class="va">flags</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"blank"</span>, <span class="va">f_miss</span><span class="op">$</span><span class="va">flags</span><span class="op">$</span><span class="va">issue</span>, ignore.case <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"severity"</span>, <span class="st">"issue"</span><span class="op">)</span><span class="op">]</span></span></code></pre></div>
+<pre><code><span><span class="co">##   severity                             issue</span></span>
+<span><span class="co">## 1 MARGINAL Blank/whitespace strings detected</span></span></code></pre>
+<div class="sourceCode" id="cb30"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># Track A: opt-in blank normalisation + preserve vs conditional impute</span></span>
+<span><span class="va">res_pres</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/synth.html">synth</a></span><span class="op">(</span></span>
+<span>  <span class="va">df_miss</span>, <span class="op">~</span> <span class="va">id</span>, method <span class="op">=</span> <span class="va">synth_method</span>,</span>
+<span>  tuning <span class="op">=</span> <span class="fu"><a href="../reference/synth_control.html">synth_control</a></span><span class="op">(</span>missingness <span class="op">=</span> <span class="st">"preserve"</span>, blank_as_na <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span>,</span>
+<span>  seed <span class="op">=</span> <span class="fl">102</span></span>
+<span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/diagnose.html">diagnose</a></span><span class="op">(</span><span class="va">df_miss</span>, <span class="fu"><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame</a></span><span class="op">(</span><span class="va">res_pres</span><span class="op">)</span>, vars <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"sbp"</span>, <span class="st">"note"</span><span class="op">)</span><span class="op">)</span><span class="op">$</span><span class="va">missingness</span><span class="op">$</span><span class="va">by_var</span></span></code></pre></div>
+<pre><code><span><span class="co">##   variable real_na_rate syn_na_rate abs_na_diff real_blank_rate syn_blank_rate</span></span>
+<span><span class="co">## 1      sbp          0.2       0.235       0.035            0.00              0</span></span>
+<span><span class="co">## 2     note          0.0       0.290       0.290            0.26              0</span></span>
+<span><span class="co">##   abs_blank_diff</span></span>
+<span><span class="co">## 1           0.00</span></span>
+<span><span class="co">## 2           0.26</span></span></code></pre>
+<div class="sourceCode" id="cb32"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">res_imp</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/synth.html">synth</a></span><span class="op">(</span></span>
+<span>  <span class="va">df_miss</span>, <span class="op">~</span> <span class="va">id</span>, method <span class="op">=</span> <span class="va">synth_method</span>,</span>
+<span>  tuning <span class="op">=</span> <span class="fu"><a href="../reference/synth_control.html">synth_control</a></span><span class="op">(</span>missingness <span class="op">=</span> <span class="st">"impute"</span>, blank_as_na <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span>,</span>
+<span>  seed <span class="op">=</span> <span class="fl">103</span></span>
+<span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/colSums.html" class="external-link">colSums</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/NA.html" class="external-link">is.na</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame</a></span><span class="op">(</span><span class="va">res_imp</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"sbp"</span>, <span class="st">"note"</span><span class="op">)</span><span class="op">]</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">##  sbp note </span></span>
+<span><span class="co">##    0    0</span></span></code></pre>
+<div class="sourceCode" id="cb34"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># Track B DP: reserved NA bin avoids clamping NAs into the lower/first cell</span></span>
+<span><span class="va">dp_na</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/dp_control.html">dp_control</a></span><span class="op">(</span></span>
+<span>  epsilon <span class="op">=</span> <span class="fl">3.0</span>, delta <span class="op">=</span> <span class="fl">1e-5</span>, mechanism <span class="op">=</span> <span class="st">"gaussian"</span>,</span>
+<span>  dependence <span class="op">=</span> <span class="st">"tree"</span>, bins <span class="op">=</span> <span class="fl">6L</span>, domain <span class="op">=</span> <span class="st">"dp"</span>,</span>
+<span>  na_handling <span class="op">=</span> <span class="st">"bin"</span>, blank_as_na <span class="op">=</span> <span class="cn">TRUE</span></span>
+<span><span class="op">)</span></span>
+<span><span class="va">res_dp_na</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/synth.html">synth</a></span><span class="op">(</span><span class="va">df_miss</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"id"</span>, <span class="st">"age"</span>, <span class="st">"sbp"</span>, <span class="st">"note"</span><span class="op">)</span><span class="op">]</span>, <span class="op">~</span> <span class="va">id</span>,</span>
+<span>                   privacy <span class="op">=</span> <span class="va">dp_na</span>, seed <span class="op">=</span> <span class="fl">104</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/diagnose.html">diagnose</a></span><span class="op">(</span><span class="va">df_miss</span>, <span class="fu"><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame</a></span><span class="op">(</span><span class="va">res_dp_na</span><span class="op">)</span>, vars <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"sbp"</span>, <span class="st">"note"</span><span class="op">)</span><span class="op">)</span><span class="op">$</span><span class="va">missingness</span><span class="op">$</span><span class="va">by_var</span></span></code></pre></div>
+<pre><code><span><span class="co">##   variable real_na_rate syn_na_rate abs_na_diff real_blank_rate syn_blank_rate</span></span>
+<span><span class="co">## 1      sbp          0.2   0.1871921  0.01280788            0.00              0</span></span>
+<span><span class="co">## 2     note          0.0   0.2807882  0.28078818            0.26              0</span></span>
+<span><span class="co">##   abs_blank_diff</span></span>
+<span><span class="co">## 1           0.00</span></span>
+<span><span class="co">## 2           0.26</span></span></code></pre>
 <p>As of <code>v0.5.8</code>, <code>flexsynth</code> has been hardened
 across real-world edge cases (sparse contingency tables,
 <code>NA</code>/<code>NaN</code>/<code>Inf</code>, ordered factors,

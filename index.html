@@ -21,7 +21,7 @@
 
     <a class="navbar-brand me-2" href="index.html">flexsynth</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.9</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.6.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -102,7 +102,9 @@
 <li>
 <strong>Pooled inference.</strong> <code><a href="reference/pool_synth.html">pool_synth()</a></code> (single-table and multi-table <code>synth_linked_result</code>) / <code><a href="reference/synth_glm.html">synth_glm()</a></code> implement the published fully-synthetic variance rules (synthpop / Reiter) across <code>m</code> synthetic datasets. <code><a href="reference/compare_estimates.html">compare_estimates()</a></code> scores real-vs-synthetic analyses by confidence-interval overlap.</li>
 <li>
-<strong>Diagnostics &amp; feasibility.</strong> <code><a href="reference/check_feasibility.html">check_feasibility()</a></code> (traffic-light pre-flight sample-size, active-parent, multi-visit, and zero-data Track B DP SNR advisor with anti-upsampling safeguards), <code><a href="reference/diagnose.html">diagnose()</a></code> (marginal fit, correlation-matrix difference, categorical association via Cramer’s V, propensity pMSE), <code><a href="reference/diagnose_relational.html">diagnose_relational()</a></code> (4-layer multi-table scorecard), <code><a href="reference/diagnose_stepwise.html">diagnose_stepwise()</a></code>, <code><a href="reference/compare_orders.html">compare_orders()</a></code>, and <code><a href="reference/disclosure_risk.html">disclosure_risk()</a></code> (replicated uniques, distance-to-closest-record, membership-inference AUC, and TCAP attribute-disclosure via <code>target =</code>).</li>
+<strong>Diagnostics &amp; feasibility.</strong> <code><a href="reference/check_feasibility.html">check_feasibility()</a></code> (traffic-light pre-flight sample-size, active-parent, multi-visit, missingness/blank-string, complete-case/overlap, and zero-data Track B DP SNR advisor with anti-upsampling safeguards), <code><a href="reference/diagnose.html">diagnose()</a></code> (marginal fit, correlation-matrix difference, categorical association via Cramer’s V, propensity pMSE, and <code>missingness</code> NA/blank/pattern-TVD fidelity), <code><a href="reference/diagnose_relational.html">diagnose_relational()</a></code> (4-layer multi-table scorecard), <code><a href="reference/diagnose_stepwise.html">diagnose_stepwise()</a></code>, <code><a href="reference/compare_orders.html">compare_orders()</a></code>, and <code><a href="reference/disclosure_risk.html">disclosure_risk()</a></code> (replicated uniques, distance-to-closest-record, membership-inference AUC, and TCAP attribute-disclosure via <code>target =</code>).</li>
+<li>
+<strong>Missing values &amp; blank strings.</strong> Track A defaults to <code>missingness = "preserve"</code> (companion indicator + observed-only value model) with opt-in <code>"impute"</code> (conditional draws, keeping 100%-<code>NA</code> columns <code>NA</code>). Track B defaults to <code>na_handling = "clamp"</code> with opt-in <code>na_handling = "bin"</code> (or a column-name vector) to reserve a dedicated DP-accounted <code>NA</code> cell decoded back to typed <code>NA</code>s. Blank/whitespace strings stay untouched unless <code>blank_as_na = TRUE</code> is explicitly set in <code><a href="reference/synth_control.html">synth_control()</a></code> / <code><a href="reference/dp_control.html">dp_control()</a></code>.</li>
 <li>
 <strong>Performance.</strong> Optional <code>data.table</code> fast-path and parallel replicates (<code>synth_control(parallel = TRUE)</code>) with reproducible L’Ecuyer streams.</li>
 </ul>

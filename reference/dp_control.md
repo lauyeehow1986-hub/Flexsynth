@@ -34,7 +34,9 @@ dp_control(
   bins = 12L,
   bounds = NULL,
   domain = c("dp", "public", "data"),
-  domain_frac = 0.1
+  domain_frac = 0.1,
+  na_handling = "clamp",
+  blank_as_na = FALSE
 )
 ```
 
@@ -472,6 +474,26 @@ dp_control(
   (\\\epsilon\\, \\\delta\\). Ignored unless some numeric variable needs
   estimating or some `character` column needs discovering.
 
+- na_handling:
+
+  How Track B DP encodes missing (`NA`) values: `"clamp"` (default,
+  backward-compatible) clamps numeric/temporal `NA`s into the lower edge
+  bin and categorical `NA`s into the first level (or `"(other)"` for
+  DP-discovered character columns); `"bin"` appends a dedicated reserved
+  `NA` cell to every column's domain so missingness rates and joint
+  patterns are preserved under exact (\\\epsilon\\, \\\delta\\)
+  accounting and decoded back to typed `NA`s; a character vector of
+  column names reserves the `NA` cell for those named columns only.
+
+- blank_as_na:
+
+  Logical; if `FALSE` (default), empty (`""`) and whitespace-only
+  strings in character and factor columns are left untouched as ordinary
+  categories. If `TRUE`, they are converted to typed `NA` (and blank
+  factor levels dropped) prior to DP domain discovery and encoding so DP
+  set-union does not spend category mass on blanks and
+  `na_handling = "bin"` routes them into the reserved `NA` bin.
+
 ## Value
 
 An object of class `dp_control` (a validated list).
@@ -543,5 +565,7 @@ dp
 #>   dependence: tree 
 #>   bins      : 12 
 #>   domain    : dp (0.1 of budget for edges) 
+#>   na_handling: clamp 
+#>   blank_as_na: FALSE 
 #>   max rows/person: 1 (auto) 
 ```

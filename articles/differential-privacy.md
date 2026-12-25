@@ -27,6 +27,8 @@ dp
 #>   dependence: tree 
 #>   bins      : 12 
 #>   domain    : dp (0.1 of budget for edges) 
+#>   na_handling: clamp 
+#>   blank_as_na: FALSE 
 #>   max rows/person: 1 (auto)
 ```
 

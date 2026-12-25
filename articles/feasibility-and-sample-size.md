@@ -500,6 +500,81 @@ dr
     ## 
     ## Attribute disclosure: not run (supply `target` = a sensitive column).
 
+## Missingness and blank strings (`v0.6.0`)
+
+Empty (`""`) and whitespace-only strings are **never** silently
+converted to `NA` by default (`blank_as_na = FALSE`). Instead,
+[`check_feasibility()`](https://lauyeehow1986-hub.github.io/Flexsynth/reference/check_feasibility.md)
+flags them alongside complete-case counts, sparse pairwise overlap, and
+MAR predictiveness, while `diagnose()$missingness` reports per-variable
+`NA` and blank rates plus `pattern_tvd`.
+
+``` r
+
+df_miss <- df_large
+df_miss$sbp[sample.int(nrow(df_miss), 40)] <- NA_real_
+df_miss$note <- sample(c("ok", "flag", "", "  "), nrow(df_miss),
+                       replace = TRUE, prob = c(0.45, 0.30, 0.15, 0.10))
+
+# Default: blanks stay intact and are explicitly flagged
+f_miss <- check_feasibility(df_miss, ~ id)
+f_miss$flags[grepl("blank", f_miss$flags$issue, ignore.case = TRUE), c("severity", "issue")]
+```
+
+    ##   severity                             issue
+    ## 1 MARGINAL Blank/whitespace strings detected
+
+``` r
+
+# Track A: opt-in blank normalisation + preserve vs conditional impute
+res_pres <- synth(
+  df_miss, ~ id, method = synth_method,
+  tuning = synth_control(missingness = "preserve", blank_as_na = TRUE),
+  seed = 102
+)
+diagnose(df_miss, as.data.frame(res_pres), vars = c("sbp", "note"))$missingness$by_var
+```
+
+    ##   variable real_na_rate syn_na_rate abs_na_diff real_blank_rate syn_blank_rate
+    ## 1      sbp          0.2       0.235       0.035            0.00              0
+    ## 2     note          0.0       0.290       0.290            0.26              0
+    ##   abs_blank_diff
+    ## 1           0.00
+    ## 2           0.26
+
+``` r
+
+res_imp <- synth(
+  df_miss, ~ id, method = synth_method,
+  tuning = synth_control(missingness = "impute", blank_as_na = TRUE),
+  seed = 103
+)
+colSums(is.na(as.data.frame(res_imp)[, c("sbp", "note")]))
+```
+
+    ##  sbp note 
+    ##    0    0
+
+``` r
+
+# Track B DP: reserved NA bin avoids clamping NAs into the lower/first cell
+dp_na <- dp_control(
+  epsilon = 3.0, delta = 1e-5, mechanism = "gaussian",
+  dependence = "tree", bins = 6L, domain = "dp",
+  na_handling = "bin", blank_as_na = TRUE
+)
+res_dp_na <- synth(df_miss[, c("id", "age", "sbp", "note")], ~ id,
+                   privacy = dp_na, seed = 104)
+diagnose(df_miss, as.data.frame(res_dp_na), vars = c("sbp", "note"))$missingness$by_var
+```
+
+    ##   variable real_na_rate syn_na_rate abs_na_diff real_blank_rate syn_blank_rate
+    ## 1      sbp          0.2   0.1871921  0.01280788            0.00              0
+    ## 2     note          0.0   0.2807882  0.28078818            0.26              0
+    ##   abs_blank_diff
+    ## 1           0.00
+    ## 2           0.26
+
 As of `v0.5.8`, `flexsynth` has been hardened across real-world edge
 cases (sparse contingency tables, `NA`/`NaN`/`Inf`, ordered factors,
 high-cardinality categories, `ts`/1-column matrix columns, large

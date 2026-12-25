@@ -23,7 +23,9 @@ synth_control(
   forest = list(),
   constraint_max_tries = 50L,
   temporal = temporal_control(),
-  parallel = FALSE
+  parallel = FALSE,
+  missingness = c("preserve", "impute"),
+  blank_as_na = FALSE
 )
 ```
 
@@ -110,6 +112,26 @@ synth_control(
   count) via independent L'Ecuyer RNG streams, but its output differs
   from a serial run with the same seed.
 
+- missingness:
+
+  How Track A synthesis handles `NA` values: `"preserve"` (default)
+  synthesises a companion missingness indicator so real `NA` rates and
+  missing-at-random associations are reproduced; `"impute"` fits each
+  variable's value model on observed rows only and outputs the
+  conditional synthetic draws without re-imposing `NA`s (100%-missing
+  columns remain `NA`).
+
+- blank_as_na:
+
+  Logical; if `FALSE` (default), empty (`""`) and whitespace-only
+  strings in character and factor columns are left untouched as ordinary
+  categories (still reported by
+  [`check_feasibility()`](https://lauyeehow1986-hub.github.io/Flexsynth/reference/check_feasibility.md)
+  and
+  [`diagnose()`](https://lauyeehow1986-hub.github.io/Flexsynth/reference/diagnose.md)).
+  If `TRUE`, they are converted to typed `NA` (and blank factor levels
+  dropped) before modelling.
+
 ## Value
 
 An object of class `synth_control` (a validated list).
@@ -125,6 +147,8 @@ ctrl
 #>   k                : match input 
 #>   method           : call-level 
 #>   smoothing        : none 
+#>   missingness      : preserve 
+#>   blank_as_na      : FALSE 
 #>   predictor_matrix : default 
 #>   cart params      : 1 
 #>   forest params    : 0 
