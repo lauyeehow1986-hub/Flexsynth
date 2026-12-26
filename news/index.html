@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">flexsynth</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.7.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.7.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -47,9 +47,18 @@
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Changelog</h1>
-      <small>Source: <a href="https://github.com/lauyeehow1986-hub/Flexsynth/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
+      <small>Source: <a href="https://github.com/lauyeehow1986-hub/Flexsynth/blob/v0.7.3/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.7.3" id="flexsynth-073">flexsynth 0.7.3<a class="anchor" aria-label="anchor" href="#flexsynth-073"></a></h2>
+<div class="section level3">
+<h3 id="bug-fixes-0-7-3">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-0-7-3"></a></h3>
+<p>Hardening patch from the Round 21 1,000-dataset open-source validation sweep (<code>999/1,000</code> passed across Socrata and OpenML <code>in_preparation</code> datasets):</p>
+<ul><li>
+<strong><code>ctree_fit()</code> / <code>ctree_draw()</code> (<code>R/methods.R</code>):</strong> Added order-preserving affine rescaling (<code>scale_ctree_num()</code> / <code>apply_ctree_num_scale()</code>) for <code>double</code> predictors whose minimum magnitude causes <code><a href="https://rdrr.io/pkg/inum/man/inum.html" class="external-link">inum::inum()</a></code>’s floor tolerance (<code>sqrt(.Machine$double.eps)</code>) to vanish into <code>xmin</code> (e.g. 2-value 12-digit numeric IDs in Socrata <code>www.datos.gov.co__scz9-f8ud</code>), preventing <code>interval.numeric()</code> from aborting with <code>'breaks' are not unique</code>.</li>
+</ul></div>
+</div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.7.2" id="flexsynth-072">flexsynth 0.7.2<a class="anchor" aria-label="anchor" href="#flexsynth-072"></a></h2>
 <div class="section level3">
