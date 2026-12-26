@@ -322,6 +322,48 @@ forest_draw <- function(model, x, n, control) {
 method_forest <- list(fit = forest_fit, draw = forest_draw,
                       numeric = TRUE, categorical = TRUE, needs_predictors = TRUE)
 
+# Rescale large-magnitude double predictors to [0, 1] (or [-1, 1] when hi - lo
+# overflows) when inum::inum()'s floor tol = sqrt(.Machine$double.eps) vanishes
+# into xmin, preventing interval.numeric() from aborting with "'breaks' are not
+# unique". Order-preserving affine map applied identically in ctree_draw().
+scale_ctree_num <- function(x) {
+  scales <- list()
+  eps_tol <- sqrt(.Machine$double.eps)
+  for (nm in names(x)) {
+    col <- x[[nm]]
+    if (!is.double(col)) next
+    fin <- is.finite(col)
+    if (sum(fin) < 2L) next
+    rx <- range(col[fin])
+    if (rx[1L] == rx[2L]) next
+    if (rx[1L] - eps_tol == rx[1L]) {
+      span <- rx[2L] - rx[1L]
+      if (is.finite(span) && span > 0) {
+        lo <- rx[1L]
+        x[[nm]] <- (col - lo) / span
+        scales[[nm]] <- c(lo = lo, span = span)
+      } else {
+        m <- max(abs(rx))
+        if (is.finite(m) && m > 0) {
+          x[[nm]] <- col / m
+          scales[[nm]] <- c(lo = 0, span = m)
+        }
+      }
+    }
+  }
+  list(x = x, scales = scales)
+}
+apply_ctree_num_scale <- function(x, scales) {
+  if (!length(scales)) return(x)
+  for (nm in names(scales)) {
+    if (nm %in% names(x) && is.numeric(x[[nm]])) {
+      sc <- scales[[nm]]
+      x[[nm]] <- (as.double(x[[nm]]) - sc[["lo"]]) / sc[["span"]]
+    }
+  }
+  x
+}
+
 # ctree: partykit conditional-inference tree, leaf-bootstrapped like cart.
 ctree_fit <- function(y, x, control) {
   if (!requireNamespace("partykit", quietly = TRUE)) {
@@ -383,6 +425,8 @@ ctree_fit <- function(y, x, control) {
   if (!ncol(x)) {
     return(list(fit = NULL, y = yy, w = ww, tr_leaf = rep(1L, length(yy)), xref = x))
   }
+  sc <- scale_ctree_num(x)
+  x <- sc$x
   df  <- data.frame(.y = resp, x, check.names = FALSE)
   fit <- if (!is.null(ww)) {
     partykit::ctree(stats::as.formula(".y ~ ."), data = df, weights = ww)
@@ -390,13 +434,14 @@ ctree_fit <- function(y, x, control) {
     partykit::ctree(stats::as.formula(".y ~ ."), data = df)
   }
   node <- predict(fit, type = "node")
-  list(fit = fit, y = yy, w = ww, tr_leaf = as.integer(node), xref = x)
+  list(fit = fit, y = yy, w = ww, tr_leaf = as.integer(node), xref = x, num_scale = sc$scales)
 }
 ctree_draw <- function(model, x, n, control) {
   if (is.null(model$fit)) {
     return(sample_draw(model$y, n, proper = FALSE, w = model$w))
   }
   x    <- prep_predictors(x, levels_from = model$xref)
+  x    <- apply_ctree_num_scale(x, model$num_scale)
   node <- as.integer(predict(model$fit, newdata = x, type = "node"))
   draw_from_leaves(model$y, model$tr_leaf, node, w = model$w)
 }

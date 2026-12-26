@@ -1,3 +1,11 @@
+# flexsynth 0.7.3
+
+## Bug fixes
+
+Hardening patch from the Round 21 1,000-dataset open-source validation sweep (`999/1,000` passed across Socrata and OpenML `in_preparation` datasets):
+
+* **`ctree_fit()` / `ctree_draw()` (`R/methods.R`):** Added order-preserving affine rescaling (`scale_ctree_num()` / `apply_ctree_num_scale()`) for `double` predictors whose minimum magnitude causes `inum::inum()`'s floor tolerance (`sqrt(.Machine$double.eps)`) to vanish into `xmin` (e.g. 2-value 12-digit numeric IDs in Socrata `www.datos.gov.co__scz9-f8ud`), preventing `interval.numeric()` from aborting with `'breaks' are not unique`.
+
 # flexsynth 0.7.2
 
 ## Performance
