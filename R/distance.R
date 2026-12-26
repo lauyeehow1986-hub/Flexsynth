@@ -35,11 +35,15 @@ nn_distance <- function(a, b, vars, scales, exclude_self = FALSE) {
   out <- numeric(nrow(a))
   bcols <- lapply(seq_along(vars), function(j) {
     col <- b[[vars[j]]]
-    if (isTRUE(scales[[j]]$temporal)) temporal_to_numeric(col) else col
+    if (isTRUE(scales[[j]]$temporal)) temporal_to_numeric(col)
+    else if (identical(scales[[j]]$type, "numeric")) as.numeric(col)
+    else col
   })
   acols <- lapply(seq_along(vars), function(j) {
     col <- a[[vars[j]]]
-    if (isTRUE(scales[[j]]$temporal)) temporal_to_numeric(col) else col
+    if (isTRUE(scales[[j]]$temporal)) temporal_to_numeric(col)
+    else if (identical(scales[[j]]$type, "numeric")) as.numeric(col)
+    else col
   })
   for (i in seq_len(nrow(a))) {
     di <- numeric(nb)

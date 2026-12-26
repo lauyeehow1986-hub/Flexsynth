@@ -1,3 +1,11 @@
+# flexsynth 0.7.1
+
+## Bug fixes
+
+Hardening patch from the Round 17 1,000-dataset open-source validation sweep (`998/1,000` passed across Socrata and OpenML `in_preparation` datasets):
+
+* **`nn_distance()` (`R/distance.R`):** Coerces `"numeric"` (including 32-bit `integer`) columns to `double` via `as.numeric()` before computing `abs(bv - av) / s$range`, preventing `NAs produced by integer overflow` warnings and silent DCR/membership-AUC distortion on wide-range 32-bit integer columns (e.g. signed hash IDs spanning `[-2.02e9, +1.59e9]` in Socrata `data.ny.gov__qwti-3ybe`).
+
 # flexsynth 0.7.0
 
 ## New features
