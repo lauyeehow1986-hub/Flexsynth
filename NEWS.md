@@ -1,3 +1,11 @@
+# flexsynth 0.7.2
+
+## Performance
+
+Hardening patch from the Round 19 1,000-dataset open-source validation sweep (`998/1,000` passed across Socrata and OpenML `in_preparation` datasets; 2 `ctree` stalls `> 45s` on Socrata `data.cityofnewyork.us__mdcw-n682` and `data.nola.gov__hp7u-i9hf`):
+
+* **`ctree_fit()` (`R/methods.R`):** Tightened unordered response cardinality cap from `20L` to `12L` (top 11 + `".flexsynth_other"`) and adaptive predictor cap from `16L` to `8L` when `nlevels(resp) >= 8L` (else `12L`) during `partykit::ctree()` fitting, eliminating `> 45s` `O((Ky * Kx)^3)` covariance pseudoinverse stalls on multi-column high-cardinality categorical tables while still sampling original uncollapsed values from terminal leaves.
+
 # flexsynth 0.7.1
 
 ## Bug fixes
