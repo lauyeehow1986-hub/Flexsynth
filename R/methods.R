@@ -678,6 +678,36 @@ method_pmm <- list(fit = pmm_fit, draw = pmm_draw,
                    numeric = TRUE, categorical = FALSE, needs_predictors = TRUE)
 
 # --- logreg / polyreg / poisson: Base-R GLM synthesisers --------------------
+# Safe prediction helper for stats::glm() fits: when IRLS hits complete
+# separation with rank-deficient collinear factors, fit$qr$qr can contain
+# NaN/Inf entries even though coefficients are finite, causing predict.glm()
+# to crash in qr.default(tR) with "NA/NaN/Inf in foreign function call".
+glm_safe_predict <- function(fit, newdata, fallback) {
+  out <- rep(fallback, nrow(newdata))
+  if (is.null(fit) || !nrow(newdata)) return(out)
+  qr_mat <- fit$qr$qr
+  if (!is.null(qr_mat) && all(is.finite(qr_mat))) {
+    pr <- suppressWarnings(
+      stats::predict(fit, newdata = newdata, type = "response")
+    )
+    pr[!is.finite(pr)] <- fallback
+    return(pr)
+  }
+  tt <- stats::delete.response(stats::terms(fit))
+  mm <- tryCatch(
+    stats::model.matrix(tt, data = newdata, xlev = fit$xlevels),
+    error = function(e) NULL
+  )
+  beta <- stats::coef(fit)
+  if (is.null(mm) || is.null(beta) || ncol(mm) != length(beta)) return(out)
+  ok <- is.finite(beta)
+  if (!any(ok)) return(out)
+  eta <- as.vector(mm[, ok, drop = FALSE] %*% beta[ok])
+  pr <- fit$family$linkinv(eta)
+  pr[!is.finite(pr)] <- fallback
+  pr
+}
+
 glm_prep_design <- function(y, x, control) {
   x <- prep_predictors(x, max_levels = 32L)
   w <- control$.row_weights
@@ -730,10 +760,7 @@ logreg_draw <- function(model, x, n, control) {
                           levels_from = model$xref)
     cc <- stats::complete.cases(xs)
     if (any(cc)) {
-      pr <- suppressWarnings(
-        stats::predict(model$fit, newdata = xs[cc, , drop = FALSE], type = "response")
-      )
-      pr[!is.finite(pr)] <- model$p_marg
+      pr <- glm_safe_predict(model$fit, xs[cc, , drop = FALSE], model$p_marg)
       p[cc] <- pmin(pmax(pr, 0), 1)
     }
   }
@@ -797,8 +824,7 @@ polyreg_draw <- function(model, x, n, control) {
         if (is.numeric(fk)) {
           P[cc, k] <- fk
         } else {
-          pr <- suppressWarnings(stats::predict(fk, newdata = x_cc, type = "response"))
-          pr[!is.finite(pr)] <- model$pmarg[k]
+          pr <- glm_safe_predict(fk, x_cc, model$pmarg[k])
           P[cc, k] <- pmax(pr, 1e-8)
         }
       }
@@ -853,10 +879,7 @@ poisson_draw <- function(model, x, n, control) {
                            levels_from = model$xref)
     cc  <- stats::complete.cases(xs)
     if (any(cc)) {
-      pr <- suppressWarnings(
-        stats::predict(model$fit, newdata = xs[cc, , drop = FALSE], type = "response")
-      )
-      pr[!is.finite(pr)] <- model$mean_y
+      pr <- glm_safe_predict(model$fit, xs[cc, , drop = FALSE], model$mean_y)
       lam[cc] <- pmin(pmax(pr, 0), model$cap)
     }
   }
