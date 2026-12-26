@@ -1,5 +1,22 @@
 # Changelog
 
+## flexsynth 0.7.4
+
+### Bug fixes
+
+Hardening patch from the Round 23 1,000-dataset open-source validation
+sweep (`999/1,000` passed across US/EU Socrata and OpenML datasets):
+
+- **`logreg_draw()` / `polyreg_draw()` / `poisson_draw()`
+  (`R/methods.R`):** Added `glm_safe_predict()` fallback computing
+  `fit$family$linkinv(X %*% beta)` directly when IRLS leaves non-finite
+  entries in `fit$qr$qr` on completely separated rank-deficient
+  collinear factors (e.g. Socrata `data.bloomington.in.gov__t5xf-ggw6`),
+  preventing
+  [`stats::predict.glm()`](https://rdrr.io/r/stats/predict.glm.html)
+  from aborting inside `qr.default(tR)` with
+  `NA/NaN/Inf in foreign function call (arg 1)`.
+
 ## flexsynth 0.7.3
 
 ### Bug fixes
